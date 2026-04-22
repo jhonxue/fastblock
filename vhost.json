@@ -22,5 +22,16 @@
     "msg_rdma_max_recv_sge": 1,
     "msg_rdma_max_inline_data": 16,
     "msg_rdma_cq_num_entries": 1024,
-    "msg_rdma_qp_sig_all": false
+    "msg_rdma_qp_sig_all": false,
+    "entry_cache": {
+        "max_size": 2000,
+        "hot_size": 800,
+        "warm_size": 1200,
+        "prefetch_batch": 32,
+        "hot_threshold": 3,
+        "lru_weight": 0.6,
+        "enable_prefetch": true,
+        "enable_tiered_cache": true,
+        "enable_mixed_eviction": true
+    }
 }

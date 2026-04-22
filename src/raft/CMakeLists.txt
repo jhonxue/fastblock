@@ -9,6 +9,8 @@ compile_library(
     raft_client_protocol.cc
     append_entry_buffer.cc
     configuration_manager.cc
+    recovery_scheduler.cc
+    parallel_recovery_executor.cc
   DEPS
     spdk::spdk
     raft_msg

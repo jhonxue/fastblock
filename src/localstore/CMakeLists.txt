@@ -9,6 +9,7 @@ compile_library(
     blob_manager.cc
     kv_store.cc
     kv_checkpoint.cc
+    kv_wal.cc
     blob_pool.cc
     disk_log.cc
 

@@ -15,6 +15,7 @@
 #include "fastblock/msg/rdma/socket.h"
 #include "fastblock/msg/rdma/transport_data.h"
 #include "fastblock/msg/rdma/work_request_id.h"
+#include "fastblock/msg/rdma/batch_sender.h"
 #include "fastblock/msg/rpc_controller.h"
 #include "fastblock/utils/simple_poller.h"
 #include "fastblock/utils/utils.h"
@@ -153,6 +154,9 @@ public:
         std::chrono::system_clock::duration shutdown_timeout{std::chrono::microseconds{0}};
         std::chrono::system_clock::duration slow_method{std::chrono::seconds{1}};
         std::unique_ptr<endpoint> ep{nullptr};
+        
+        // 批量发送配置参数 - 新增
+        batch_send_options batch_send_opts{};
 
         friend std::ostream& operator<<(std::ostream& os, const options& o) {
             os << "[server]\n";
@@ -173,6 +177,9 @@ public:
             fb_rpc_server_print_suf(slow_method_us, slow_method_interval, "us", os);
 
             os << *(o.ep);
+            
+            // 输出批量发送配置
+            os << o.batch_send_opts;
 
             return os;
         }
@@ -201,6 +208,24 @@ public:
         if (conf.count("msg_server_slow_method_us") != 0) {
             auto slow_method_us = conf.get_child("msg_server_slow_method_us").get_value<int64_t>();
             opts->slow_method = std::chrono::microseconds{slow_method_us};
+        }
+        
+        // 批量发送配置解析 - 新增
+        if (conf.count("msg_server_batch_send_enabled") != 0) {
+            opts->batch_send_opts.enabled = conf.get_child("msg_server_batch_send_enabled").get_value<bool>();
+        }
+        
+        if (conf.count("msg_server_batch_send_size") != 0) {
+            opts->batch_send_opts.batch_size = conf.get_child("msg_server_batch_send_size").get_value<size_t>();
+        }
+        
+        if (conf.count("msg_server_batch_send_timeout_us") != 0) {
+            auto batch_timeout_us = conf.get_child("msg_server_batch_send_timeout_us").get_value<int64_t>();
+            opts->batch_send_opts.batch_timeout = std::chrono::microseconds{batch_timeout_us};
+        }
+        
+        if (conf.count("msg_server_batch_send_max_size") != 0) {
+            opts->batch_send_opts.max_batch_size = conf.get_child("msg_server_batch_send_max_size").get_value<size_t>();
         }
 
         opts->ep = std::make_unique<endpoint>(conf);
@@ -1285,6 +1310,18 @@ private:
     event_channel _channel{};
     rpc_task::server_id_type _task_id_gen{0};
     std::unique_ptr<stop_context> _stop_ctx{nullptr};
+    
+    // 批量发送统计 - 新增
+    batch_send_stats _batch_send_stats{};
+    
+public:
+
+    /**
+     * @brief 获取批量发送统计信息 - 新增
+     */
+    const batch_send_stats& get_batch_send_stats() const noexcept {
+        return _batch_send_stats;
+    }
 };
 
 } // namespace rdma

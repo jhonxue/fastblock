@@ -24,6 +24,10 @@
     "msg_rdma_max_inline_data": 16,
     "msg_rdma_cq_num_entries": 1024,
     "msg_rdma_qp_sig_all": false,
+    "msg_client_batch_send_enabled": true,
+    "msg_client_batch_send_size": 8,
+    "msg_client_batch_send_timeout_us": 10,
+    "msg_client_batch_send_max_size": 64,
     "infinity": true,
     "random_size": [4096, 1073741824]
 }

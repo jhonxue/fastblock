@@ -32,6 +32,10 @@
 #include "localstore/kv_store.h"
 #include "raft/configuration_manager.h"
 #include "localstore/object_recovery.h"
+#include "raft/parallel_recovery_executor.h"
+
+constexpr int32_t DEFAULT_PARALLEL_RECOVERY_SHARDS = 4;
+constexpr int32_t DEFAULT_PARALLEL_RECOVERY_BATCH = 16;
 
 constexpr int32_t TIMER_PERIOD_MSEC = 500;    //毫秒
 constexpr int32_t HEARTBEAT_TIMER_INTERVAL_MSEC = 500;   //毫秒
@@ -933,6 +937,10 @@ private:
 
     object_recovery *_obr;
     std::queue<task_info> _tasks;
+
+    // 并行恢复相关
+    friend class parallel_recovery_executor;
+    std::unique_ptr<parallel_recovery_executor> _parallel_recovery_executor;
 
     std::shared_ptr<monitor::client> _mon_client;
     struct spdk_poller *_task_timer;

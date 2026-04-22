@@ -26,10 +26,21 @@ class raft_server_t;
 class raft_log
 {
 public:
+    // 默认构造函数 - 使用优化后的缓存配置
     raft_log(disk_log* log)
     : _log(log)
     , _next_idx(1)
-    , _max_applied_entry_num_in_cache(500) {}
+    , _entries()  // 使用默认配置
+    , _max_applied_entry_num_in_cache(_entries.get_config().max_size)
+    , _entry_cache_config(_entries.get_config()) {}
+
+    // 带配置的构造函数 - 支持自定义缓存配置
+    raft_log(disk_log* log, const entry_cache_config& config)
+    : _log(log)
+    , _next_idx(1)
+    , _entries(config)  // 使用自定义配置
+    , _max_applied_entry_num_in_cache(config.max_size)
+    , _entry_cache_config(config) {}
 
     ~raft_log(){
         delete _log;
@@ -191,6 +202,74 @@ public:
         return _entries;
     }
 
+    /**
+     * 获取 entry cache 配置
+     */
+    const entry_cache_config& get_entry_cache_config() const {
+        return _entry_cache_config;
+    }
+
+    /**
+     * 动态调整 entry cache 配置
+     */
+    void set_entry_cache_config(const entry_cache_config& config) {
+        _entry_cache_config = config;
+        _max_applied_entry_num_in_cache = config.max_size;
+        // 注意：entry_cache需要在构造时传入配置，这里配置主要影响_max_applied_entry_num_in_cache
+    }
+
+    /**
+     * 调整 entry cache 最大条目数
+     * @param max_size 新的最大条目数
+     */
+    void resize_entry_cache(uint32_t max_size) {
+        _max_applied_entry_num_in_cache = max_size;
+        _entry_cache_config.max_size = max_size;
+        _entries.resize(max_size);
+    }
+
+    /**
+     * 获取缓存统计信息
+     */
+    const entry_cache_stats& get_cache_stats() const {
+        return _entries.get_stats();
+    }
+
+    /**
+     * 重置缓存统计
+     */
+    void reset_cache_stats() {
+        _entries.reset_stats();
+    }
+
+    /**
+     * 获取缓存估算内存使用量
+     */
+    size_t get_cache_memory_usage() const {
+        return _entries.estimate_memory_usage();
+    }
+
+    /**
+     * 启用/禁用预取
+     */
+    void set_prefetch_enabled(bool enabled) {
+        _entry_cache_config.enable_prefetch = enabled;
+    }
+
+    /**
+     * 启用/禁用分层缓存
+     */
+    void set_tiered_cache_enabled(bool enabled) {
+        _entry_cache_config.enable_tiered_cache = enabled;
+    }
+
+    /**
+     * 获取缓存分层信息
+     */
+    std::string get_cache_tier_info() const {
+        return _entries.dump_tier_info();
+    }
+
     /// TODO: 这里一定要改。等raft_index_t改成uint64_t，这里就不用强制转换了
     void set_trim_index(raft_index_t index) {
         _log->advance_trim_index((uint64_t)index);
@@ -281,6 +360,9 @@ private:
     
     /* The maximum number of entries that have been applied in the cache */
     uint32_t _max_applied_entry_num_in_cache;
+    
+    /* Entry cache configuration - 用于动态调整缓存参数 */
+    entry_cache_config _entry_cache_config;
     
     std::deque<std::pair<std::shared_ptr<raft_entry_t>, utils::context*>> _entry_queue;
 };

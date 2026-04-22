@@ -49,6 +49,9 @@ blob_tree& global_blob_tree(uint32_t shard_id);
 
 blob_pool& global_blob_pool(uint32_t shard_id);
 
+// 获取 blob_pool 统计信息
+blob_pool_stats global_blob_pool_stats(uint32_t shard_id);
+
 extern std::vector<std::pair<uint64_t, uint64_t>> g_bs_space;
 
 using bm_complete = std::function<void (void *, int)>;

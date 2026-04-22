@@ -10,6 +10,7 @@
  */
 
 #include "blob_manager.h"
+#include "blob_pool.h"
 #include "object_store.h"
 #include "utils/units.h"
 #include "fastblock/utils/err_num.h"
@@ -29,7 +30,7 @@ constexpr uint64_t blob_unit_size = 512;
 struct blobstore_manager {
 	struct spdk_blob_store* blobstore;
   struct spdk_io_channel* channel;
-  blob_pool               pool;
+  blob_pool               pool;  // 使用可配置的 blob_pool
 
   blob_tree blobs; // 初始化时，读取磁盘blob的xattr，找到blob的映射关系
 };
@@ -67,6 +68,9 @@ public:
       return;
     }
     pool.set_blobstore(bs);
+    // 使用全局配置初始化 blob_pool
+    pool = blob_pool(get_global_blob_pool_config());
+    pool.set_blobstore(bs);
     pool.start(cb_fn, arg);
   }
 
@@ -85,6 +89,11 @@ public:
 
   blob_pool& get_blob_pool(uint32_t index){
     return _bs_mgrs[index].pool;
+  }
+  
+  // 获取 blob_pool 统计信息
+  blob_pool_stats get_blob_pool_stats(uint32_t index){
+    return _bs_mgrs[index].pool.stats();
   }
 
   blob_tree& get_blob_tree(uint32_t index){
@@ -119,6 +128,11 @@ blob_tree& global_blob_tree(uint32_t shard_id){
 blob_pool& global_blob_pool(uint32_t shard_id) {
     assert(shard_id < g_bs_mgr->size());
     return g_bs_mgr->get_blob_pool(shard_id);
+}
+
+blob_pool_stats global_blob_pool_stats(uint32_t shard_id) {
+    assert(shard_id < g_bs_mgr->size());
+    return g_bs_mgr->get_blob_pool_stats(shard_id);
 }
 
 static void

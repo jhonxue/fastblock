@@ -18,6 +18,7 @@
 #include "fastblock/msg/rdma/socket.h"
 #include "fastblock/msg/rdma/transport_data.h"
 #include "fastblock/msg/rdma/types.h"
+#include "fastblock/msg/rdma/batch_sender.h"
 #include "fastblock/utils/duration_map.h"
 #include "fastblock/utils/fmt.h"
 #include "fastblock/utils/utils.h"
@@ -70,6 +71,9 @@ public:
         std::chrono::system_clock::duration retry_interval{std::chrono::seconds{0}};
         std::chrono::system_clock::duration shutdown_timeout{std::chrono::microseconds{0}};
         std::chrono::system_clock::duration slow_rpc_warn{std::chrono::seconds{1}};
+        
+        // 批量发送配置参数 - 新增
+        batch_send_options batch_send_opts{};
 
         friend std::ostream& operator<<(std::ostream& os, const options& o) {
             os << "[client]\n";
@@ -95,6 +99,9 @@ public:
             fb_rpc_client_print_suf(slow_rpc_warn_us, slow_rpc_warn_us, "us", os);
 
             os << *(o.ep);
+            
+            // 输出批量发送配置
+            os << o.batch_send_opts;
 
             return os;
         }
@@ -129,6 +136,24 @@ public:
         if (conf.count("msg_client_slow_rpc_warn_us") != 0) {
             auto slow_rpc_warn_us = conf.get_child("msg_client_slow_rpc_warn_us").get_value<int64_t>();
             opts->slow_rpc_warn = std::chrono::microseconds{slow_rpc_warn_us};
+        }
+
+        // 批量发送配置解析 - 新增
+        if (conf.count("msg_client_batch_send_enabled") != 0) {
+            opts->batch_send_opts.enabled = conf.get_child("msg_client_batch_send_enabled").get_value<bool>();
+        }
+        
+        if (conf.count("msg_client_batch_send_size") != 0) {
+            opts->batch_send_opts.batch_size = conf.get_child("msg_client_batch_send_size").get_value<size_t>();
+        }
+        
+        if (conf.count("msg_client_batch_send_timeout_us") != 0) {
+            auto batch_timeout_us = conf.get_child("msg_client_batch_send_timeout_us").get_value<int64_t>();
+            opts->batch_send_opts.batch_timeout = std::chrono::microseconds{batch_timeout_us};
+        }
+        
+        if (conf.count("msg_client_batch_send_max_size") != 0) {
+            opts->batch_send_opts.max_batch_size = conf.get_child("msg_client_batch_send_max_size").get_value<size_t>();
         }
 
         opts->ep = std::make_unique<endpoint>(conf);
@@ -219,7 +244,9 @@ public:
           , _busy_priority_list{busy_priority_list}
           , _master{master}
           , _poller{_master->get_thread()}
-          , _sock_id{sock_id} {}
+          , _sock_id{sock_id}
+          , _batch_send_stats{}
+          , _batch_sender{nullptr} {}
 
         connection(const connection&) = delete;
 
@@ -479,6 +506,13 @@ public:
             is_busy |= process_read_complete();
             is_busy |= handle_cqe();
             is_busy |= process_free_server();
+            
+            // 批量发送检查 - 新增
+            // 检查是否应该触发批量发送（超时或数量触发）
+            if (should_batch_send()) {
+                flush_batch_send(_should_signal);
+                is_busy = true;
+            }
 
             return is_busy ? SPDK_POLLER_BUSY : SPDK_POLLER_IDLE;
         }
@@ -496,6 +530,9 @@ public:
             _recv_ctx = std::make_unique<memory_pool<::ibv_recv_wr>::net_context*[]>(
               _opts->per_post_recv_num);
             _poller.register_poller(connection_poller, this, 0, "rpc_cli_conn");
+            
+            // 初始化批量发送器 - 新增
+            init_batch_sender();
         }
 
         void enqueue_request(std::unique_ptr<rpc_request> req) {
@@ -1015,6 +1052,13 @@ read_done:
         void free_resources() {
             _poller.unregister_poller();
             SPDK_INFOLOG(msg, "The poller of the connection has been unregistered\n");
+            
+            // 输出批量发送统计信息并清理 - 新增
+            if (_batch_sender && _opts->batch_send_opts.enabled) {
+                SPDK_INFOLOG(msg, "Batch send stats: %s\n", _batch_send_stats.fmt().c_str());
+                _batch_sender->force_flush();
+                _batch_sender.reset();
+            }
 
             for (auto& task : _onflight_requests) {
                 set_failed_msg(task->ctrlr);
@@ -1123,6 +1167,10 @@ read_done:
         int _sock_id{SPDK_ENV_SOCKET_ID_ANY};
         std::chrono::system_clock::time_point _shutdown_timeout{};
 
+        // 批量发送相关成员 - 新增
+        batch_send_stats _batch_send_stats{};
+        std::unique_ptr<batch_sender> _batch_sender{nullptr};
+
         FASTBLOCK_DUR_MAP_CREATE(rpc_request::key_type, _enqueue_dur_map, "enqueue_request");
         FASTBLOCK_DUR_MAP_CREATE(rpc_request::key_type, _proc_rpc_map, "process_rpc_request");
 
@@ -1130,6 +1178,55 @@ read_done:
 
         probe rdma_probe{};
         std::list<std::unique_ptr<::ibv_wc>> cqe_list{};
+        
+        // 批量发送相关公共方法 - 新增
+        
+        /**
+         * @brief 获取批量发送统计信息
+         */
+        const batch_send_stats& get_batch_send_stats() const noexcept {
+            return _batch_send_stats;
+        }
+        
+        /**
+         * @brief 初始化批量发送器
+         * 在 connection 启动后调用
+         */
+        void init_batch_sender() {
+            if (_opts->batch_send_opts.enabled && _sock) {
+                _batch_sender = std::make_unique<batch_sender>(
+                    *_sock, _opts->batch_send_opts, _batch_send_stats);
+                SPDK_INFOLOG(msg, "Batch sender initialized with batch_size=%zu\n",
+                    _opts->batch_send_opts.batch_size);
+            }
+        }
+        
+        /**
+         * @brief 刷新批量发送队列
+         * 强制发送队列中的所有请求
+         */
+        void flush_batch_send(bool should_signal = false) {
+            if (_batch_sender && !_batch_sender->empty()) {
+                auto err = _batch_sender->flush(should_signal);
+                if (err) {
+                    SPDK_ERRLOG("Batch send failed: %s\n", err->err.message().c_str());
+                }
+            }
+        }
+        
+        /**
+         * @brief 检查是否应该触发批量发送
+         */
+        bool should_batch_send() const noexcept {
+            return _batch_sender && _batch_sender->should_send();
+        }
+        
+        /**
+         * @brief 获取批量发送队列大小
+         */
+        size_t batch_queue_size() const noexcept {
+            return _batch_sender ? _batch_sender->queue_size() : 0;
+        }
     };
 
 private:

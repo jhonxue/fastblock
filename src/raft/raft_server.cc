@@ -2520,10 +2520,18 @@ raft_server_t::raft_server_t(raft_client_protocol& client, disk_log* log,
     , _merger_twenty_num(0)
     , _merger_fifty_num(0)
     , _merger_hundred_num(0)
+    , _parallel_recovery_executor(nullptr)
 {
         raft_randomize_election_timeout();
         _log = log_new(std::move(log));
         _machine->set_raft(this);
+        
+        // 初始化并行恢复执行器
+        _parallel_recovery_executor = std::make_unique<parallel_recovery_executor>();
+        raft::recovery_scheduler_config config;
+        config.pool_size = DEFAULT_PARALLEL_RECOVERY_SHARDS;
+        config.batch_size = DEFAULT_PARALLEL_RECOVERY_BATCH;
+        _parallel_recovery_executor->init(this, config);
 }
 
 raft_server_t::~raft_server_t()

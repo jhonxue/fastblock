@@ -32,16 +32,21 @@
 #include <algorithm>
 #include <string>
 #include <sstream>
+#include <atomic>
+#include <optional>
 
 class disk_log;
 
 using log_op_complete = std::function<void (void *arg, int rberrno)>;
 using log_op_with_entry_complete = std::function<void (void *arg, std::vector<log_entry_t>&&, int rberrno)>;
 
-//blob使用空间率超过此值，会触发trim
+//blob使用空间率超过此值,会触发trim
 constexpr float  TRIM_TRIGGER_PERCENTAGE  =  0.5;
 //此值为一次trim掉blob总空间的比例
 constexpr float  TRIM_PERCENTAGE  =  0.2;
+
+// Log Header 配置默认值
+constexpr uint64_t DEFAULT_LOG_HEADER_SIZE = LOG_HEADER_SIZE_V1_4KB;
 
 struct log_append_ctx {
   std::vector<std::tuple<uint64_t,uint64_t,uint64_t,uint64_t>> idx_pos;
@@ -69,11 +74,70 @@ struct log_op_ctx {
   void* arg;
 };
 
-class disk_log {
-    static constexpr uint64_t header_size = 4_KB;
+/**
+ * Log Header 大小配置策略
+ * 用于在系统运行时动态调整 Header 大小
+ */
+struct log_header_config {
+    uint32_t header_version;      // Header 版本: 1 = V1 (4KB), 2 = V2 (可配置)
+    uint32_t header_size;         // Header 大小 (字节)
+    
+    
+    // 支持的 Header 大小选项
+    static constexpr uint32_t size_4kb = 4_KB;       // 4KB - 默认向后兼容
+    static constexpr uint32_t size_512b = 512;        // 512B - 推荐优化
+    static constexpr uint32_t size_256b = 256;        // 256B - 紧凑模式
+    static constexpr uint32_t size_128b = 128;        // 128B - 最小模式
 
+    // 构造函数 - 默认使用 V1 4KB
+    log_header_config()
+        : header_version(LOG_HEADER_VERSION_V1),
+          header_size(size_4kb) {}
+
+    // 构造函数 - 指定版本和大小
+    log_header_config(uint32_t ver, uint32_t size)
+        : header_version(ver), header_size(size) {
+        // 参数验证
+        if (header_version == LOG_HEADER_VERSION_V1) {
+            header_size = size_4kb;  // V1 强制使用 4KB
+        } else {
+            // V2 只能是允许的值
+            if (size != size_512b && size != size_256b && size != size_128b) {
+                header_size = size_512b;  // 默认 512B
+            }
+        }
+    }
+
+    // 预设配置
+    static log_header_config v1_4kb() { return log_header_config(LOG_HEADER_VERSION_V1, size_4kb); }
+    static log_header_config v2_512b() { return log_header_config(LOG_HEADER_VERSION_V2, size_512b); }
+    static log_header_config v2_256b() { return log_header_config(LOG_HEADER_VERSION_V2, size_256b); }
+    static log_header_config v2_128b() { return log_header_config(LOG_HEADER_VERSION_V2, size_128b); }
+
+    // 获取实际 Header 大小
+    uint64_t get_header_size() const {
+        return header_version == LOG_HEADER_VERSION_V1 ? size_4kb : header_size;
+    }
+
+    // 获取实际使用的 entry 大小 (header + data)
+    uint64_t get_entry_size(uint64_t data_size) const {
+        return data_size + get_header_size();
+    }
+};
+
+class disk_log {
 public:
-    disk_log(rolling_blob* rblob) : _rblob(rblob) {}
+    /**
+     * 构造函数 - 默认使用 V1 4KB Header 配置（向后兼容）
+     */
+    disk_log(rolling_blob* rblob)
+        : _rblob(rblob), _trim_poller(nullptr) {}
+    
+    /**
+     * 构造函数 - 指定 Header 配置
+     */
+    disk_log(rolling_blob* rblob, const log_header_config& config)
+        : _rblob(rblob), _header_config(config), _trim_poller(nullptr) {}
 
     ~disk_log() {
       delete _rblob;
@@ -84,13 +148,25 @@ public:
       _trim_poller = SPDK_POLLER_REGISTER(trim_poller, this, 5000);
     }
 
+    /**
+     * 追加多个 log entries 到磁盘
+     * 支持可配置的 Header 大小
+     */
     void append(std::vector<log_entry_t>& entries, log_op_complete cb_fn, void* arg) {
         struct log_append_ctx* ctx = new log_append_ctx{ .cb_fn = cb_fn, .arg = arg, .log = this};
 
         uint64_t pos = _rblob->front_pos();
+        uint64_t header_size = _header_config.get_header_size();
+        
         for (auto& entry : entries) {
             auto sbuf = buffer_pool_get();
-            EncodeLogHeader(sbuf, entry);
+            
+            // 根据配置选择编码方式
+            if (_header_config.header_version == LOG_HEADER_VERSION_V1) {
+                EncodeLogHeader(sbuf, entry);
+            } else {
+                EncodeLogHeaderV2(sbuf, entry, header_size);
+            }
 
             // 注意：append时，entry.data是从外面传进来的，而header是在本函数中申请的。
             //      所以在回调函数中回收这些，并不回收后面的buffer_list
@@ -98,25 +174,36 @@ public:
             ctx->bl.append_buffer(sbuf);
             ctx->bl.append_buffer(entry.data);
             /// NOTE: 这个vector是写完之后要往map里保存的，从raft_index到rblob中pos和size的映射，
-            ///    为了方便读取，这里保存的size，是包括了header长度(4_KB)和数据长度的。
-            ctx->idx_pos.emplace_back(entry.index, pos, entry.size + 4_KB, entry.term_id);
-            pos += (entry.size + 4_KB);
+            ///    为了方便读取，这里保存的size，是包括了header长度和 数据长度的。
+            ctx->idx_pos.emplace_back(entry.index, pos, entry.size + header_size, entry.term_id);
+            pos += (entry.size + header_size);
         }
 
         _rblob->append(ctx->bl, log_append_done, ctx);
     }
 
+    /**
+     * 追加单个 log entry 到磁盘
+     * 支持可配置的 Header 大小
+     */
     void append(log_entry_t& entry, log_op_complete cb_fn, void* arg) {
         struct log_append_ctx* ctx = new log_append_ctx{ .cb_fn = cb_fn, .arg = arg, .log = this};
 
         uint64_t pos = _rblob->front_pos();
         auto sbuf = buffer_pool_get();
-        EncodeLogHeader(sbuf, entry);
+        uint64_t header_size = _header_config.get_header_size();
+        
+        // 根据配置选择编码方式
+        if (_header_config.header_version == LOG_HEADER_VERSION_V1) {
+            EncodeLogHeader(sbuf, entry);
+        } else {
+            EncodeLogHeaderV2(sbuf, entry, header_size);
+        }
 
         ctx->headers.emplace_back(sbuf);
         ctx->bl.append_buffer(sbuf);
         ctx->bl.append_buffer(entry.data);
-        ctx->idx_pos.emplace_back(entry.index, pos, entry.size + 4_KB, entry.term_id);
+        ctx->idx_pos.emplace_back(entry.index, pos, entry.size + header_size, entry.term_id);
 
         _rblob->append(ctx->bl, log_append_done, ctx);
     }
@@ -214,6 +301,10 @@ private:
         delete ctx;
     }
 
+    /**
+     * Log 读取完成回调
+     * 自动检测 Header 格式并解码
+     */
     static void log_read_done(void *arg, rblob_rw_result result, int rberrno) {
         struct log_read_ctx* ctx = (struct log_read_ctx*)arg;
 
@@ -227,13 +318,27 @@ private:
 
         auto index_size = ctx->end_index - ctx->start_index + 1;
         ctx->entries.reserve(index_size);
+        
         for (uint64_t i = 0; i < index_size; i++) {
             ctx->entries.emplace_back();
             auto& entry = ctx->entries[i];
 
             spdk_buffer sbuf = ctx->bl.pop_front();
             sbuf.reset();
-            DecodeLogHeader(sbuf, entry);
+            
+            // 自动检测格式并解码
+            uint32_t version = detect_log_entry_version(sbuf);
+            if (version == LOG_HEADER_VERSION_V1) {
+                DecodeLogHeader(sbuf, entry);
+            } else {
+                DecodeLogHeaderV2(sbuf, entry);
+            }
+            
+            // 数据验证
+            if (!validate_log_entry(entry, 0)) {
+                SPDK_ERRLOG("Log entry validation failed at index %lu\n", ctx->start_index + i);
+            }
+            
             buffer_pool_put(sbuf);
 
             buffer_list&& bl = ctx->bl.pop_front_list(entry.size / 4096);
@@ -383,6 +488,10 @@ public:
         _rblob->set_blob_xattr(xattr, std::move(cb_fn), arg);
     }
 
+    /**
+     * 加载磁盘上的 Log 数据
+     * 支持 V1 (4KB) 和 V2 (可配置大小) 格式的混合存在
+     */
     void load(log_op_complete cb_fn, void* arg){
         auto check_data = [this](buffer_list &bl, uint64_t pos) -> std::tuple<bool, uint64_t, uint64_t> {
             auto bytes = bl.bytes();
@@ -392,8 +501,27 @@ public:
                 log_entry_t entry;
                 spdk_buffer sbuf = bl.pop_front();
                 sbuf.reset();
-                DecodeLogHeader(sbuf, entry);
+                
+                // 检测 Header 格式版本
+                uint32_t version = detect_log_entry_version(sbuf);
+                
+                bool decode_success = false;
+                uint64_t header_size = 4_KB;  // 默认 V1 4KB
+                
+                if (version == LOG_HEADER_VERSION_V1) {
+                    decode_success = DecodeLogHeader(sbuf, entry);
+                    header_size = 4_KB;
+                } else {
+                    decode_success = DecodeLogHeaderV2(sbuf, entry);
+                    header_size = _header_config.get_header_size();
+                }
+                
                 buffer_pool_put(sbuf);
+
+                if (!decode_success) {
+                    SPDK_ERRLOG("Failed to decode log entry header at pos %lu\n", pos);
+                    return std::make_tuple(false, i, 0);
+                }
 
                 /* 任期不能为0. 任期为0，表示这条log为空，或者是错误的 */
                 if(entry.term_id == 0){
@@ -402,20 +530,21 @@ public:
                 }
 
                 /*
-                 *  header固定大小是4096
-                 *
+                 * 检查剩余空间是否足够读取完整条目
                  */
-                if(entry.size > bytes - i - 4_KB){
+                if(entry.size > bytes - i - header_size){
                     SPDK_INFOLOG(disk_log, "incomplete log entry, pos %lu\n", pos);
                     //剩余大小不足以解析出data
-                    return std::make_tuple(true, i, entry.size + 4_KB);
+                    return std::make_tuple(true, i, entry.size + header_size);
                 }
+                
                 bl.pop_front_list(entry.size / 4096);
-                log_position log_pos{.pos = pos, .size = entry.size + 4_KB, .term_id = entry.term_id};
-                SPDK_INFOLOG(disk_log, "--- disk log load: index %lu pos %lu term_id %lu size %lu\n", entry.index, pos, log_pos.term_id, log_pos.size);
+                log_position log_pos{.pos = pos, .size = entry.size + header_size, .term_id = entry.term_id, .header_version = version};
+                SPDK_INFOLOG(disk_log, "--- disk log load: index %lu pos %lu term_id %lu size %lu header_v%u\n",
+                            entry.index, pos, log_pos.term_id, log_pos.size, version);
                 maybe_index(entry.index, std::move(log_pos));
-                pos += entry.size + 4_KB;
-                i += entry.size + 4_KB;
+                pos += entry.size + header_size;
+                i += entry.size + header_size;
             }
             return std::make_tuple(true, i, 0);
         };
@@ -438,19 +567,71 @@ public:
         SPDK_INFOLOG(disk_log, "in disk log load, _lowest_index %lu _highest_index %lu\n", _lowest_index, _highest_index);
         _rblob->load(std::move(load_done), arg, std::move(check_data));
     }
+    /**
+     * 获取或设置 Header 配置
+     */
+    log_header_config get_header_config() const { return _header_config; }
+    
+    void set_header_config(const log_header_config& config) {
+        _header_config = config;
+    }
+    
+    /**
+     * 调整 Header 大小配置
+     * 用于在线调整 Header 大小
+     */
+    bool adjust_header_size(uint32_t new_size) {
+        // 新大小必须是支持的选项
+        if (new_size != log_header_config::size_4kb &&
+            new_size != log_header_config::size_512b &&
+            new_size != log_header_config::size_256b &&
+            new_size != log_header_config::size_128b) {
+            SPDK_ERRLOG("Unsupported header size: %u\n", new_size);
+            return false;
+        }
+        
+        if (new_size == log_header_config::size_4kb) {
+            _header_config = log_header_config::v1_4kb();
+        } else {
+            _header_config = log_header_config(LOG_HEADER_VERSION_V2, new_size);
+        }
+        
+        SPDK_NOTICELOG("Header size adjusted to %u bytes (version %u)\n",
+            _header_config.header_size, _header_config.header_version);
+        return true;
+    }
+    
+    /**
+     * 估算使用新 Header 大小后的空间节省
+     */
+    uint64_t estimate_space_saving(uint32_t new_header_size) const {
+        uint64_t current_size = _header_config.get_header_size();
+        if (new_header_size >= current_size) {
+            return 0;
+        }
+        
+        uint64_t saved_per_entry = current_size - new_header_size;
+        uint64_t index_count = _index_map.size();
+        
+        return saved_per_entry * index_count;
+    }
+
 private:
     rolling_blob* _rblob;
     struct spdk_poller *_trim_poller;
     uint64_t _polls_count = 0;
     uint64_t _trims_count = 0;
+    
+    log_header_config _header_config;  // Header 配置
 
     uint64_t _lowest_index = 1; //只有trim_back和set_index时候会改
     uint64_t _trim_index = 1;
     uint64_t _highest_index = 0;
     struct log_position {
         uint64_t pos;
-        uint64_t size; // data.size + header size(4_KB)
+        uint64_t size; // data.size + header size
         uint64_t term_id;
+        uint32_t header_version = LOG_HEADER_VERSION_V1;  // V1 默认
     };
     std::map<uint64_t, log_position> _index_map;
 

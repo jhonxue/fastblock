@@ -1,0 +1,374 @@
+[
+{
+  "directory": "/mnt/data/fastblock/build/src/base",
+  "command": "/usr/bin/c++  -I/mnt/data/fastblock/src -I/mnt/data/fastblock/src/include -isystem /mnt/data/fastblock/build/deps_install/include  -fPIC -fcoroutines -Wformat -Wextra -Werror -Wno-missing-field-initializers -Wno-error=deprecated-declarations -O2 -g -DNDEBUG -std=c++20 -fPIC -Wno-error=unused-variable -Wno-error=pointer-arith -Wno-error=write-strings -o CMakeFiles/fastblock_base.dir/core_sharded.cc.o -c /mnt/data/fastblock/src/base/core_sharded.cc",
+  "file": "/mnt/data/fastblock/src/base/core_sharded.cc",
+  "output": "src/base/CMakeFiles/fastblock_base.dir/core_sharded.cc.o"
+},
+{
+  "directory": "/mnt/data/fastblock/build/src/msg",
+  "command": "/usr/bin/c++  -I/mnt/data/fastblock/src -I/mnt/data/fastblock/src/include -isystem /mnt/data/fastblock/build/deps_install/include  -fPIC -fcoroutines -Wformat -Wextra -Werror -Wno-missing-field-initializers -Wno-error=deprecated-declarations -O2 -g -DNDEBUG -std=c++20 -fPIC -o CMakeFiles/fastblock_msg.dir/log_components.cc.o -c /mnt/data/fastblock/src/msg/log_components.cc",
+  "file": "/mnt/data/fastblock/src/msg/log_components.cc",
+  "output": "src/msg/CMakeFiles/fastblock_msg.dir/log_components.cc.o"
+},
+{
+  "directory": "/mnt/data/fastblock/build/src/msg/demo",
+  "command": "/usr/bin/c++  -I/mnt/data/fastblock/src -I/mnt/data/fastblock/src/include -isystem /mnt/data/fastblock/build/deps_install/include  -fPIC -fcoroutines -Wformat -Wextra -Werror -Wno-missing-field-initializers -Wno-error=deprecated-declarations -O2 -g -DNDEBUG -std=c++20 -fPIE -o CMakeFiles/server.dir/ping_pong.pb.cc.o -c /mnt/data/fastblock/src/msg/demo/ping_pong.pb.cc",
+  "file": "/mnt/data/fastblock/src/msg/demo/ping_pong.pb.cc",
+  "output": "src/msg/demo/CMakeFiles/server.dir/ping_pong.pb.cc.o"
+},
+{
+  "directory": "/mnt/data/fastblock/build/src/msg/demo",
+  "command": "/usr/bin/c++  -I/mnt/data/fastblock/src -I/mnt/data/fastblock/src/include -isystem /mnt/data/fastblock/build/deps_install/include  -fPIC -fcoroutines -Wformat -Wextra -Werror -Wno-missing-field-initializers -Wno-error=deprecated-declarations -O2 -g -DNDEBUG -std=c++20 -fPIE -o CMakeFiles/server.dir/server.cc.o -c /mnt/data/fastblock/src/msg/demo/server.cc",
+  "file": "/mnt/data/fastblock/src/msg/demo/server.cc",
+  "output": "src/msg/demo/CMakeFiles/server.dir/server.cc.o"
+},
+{
+  "directory": "/mnt/data/fastblock/build/src/msg/demo",
+  "command": "/usr/bin/c++  -I/mnt/data/fastblock/src -I/mnt/data/fastblock/src/include -isystem /mnt/data/fastblock/build/deps_install/include  -fPIC -fcoroutines -Wformat -Wextra -Werror -Wno-missing-field-initializers -Wno-error=deprecated-declarations -O2 -g -DNDEBUG -std=c++20 -fPIE -o CMakeFiles/client.dir/ping_pong.pb.cc.o -c /mnt/data/fastblock/src/msg/demo/ping_pong.pb.cc",
+  "file": "/mnt/data/fastblock/src/msg/demo/ping_pong.pb.cc",
+  "output": "src/msg/demo/CMakeFiles/client.dir/ping_pong.pb.cc.o"
+},
+{
+  "directory": "/mnt/data/fastblock/build/src/msg/demo",
+  "command": "/usr/bin/c++  -I/mnt/data/fastblock/src -I/mnt/data/fastblock/src/include -isystem /mnt/data/fastblock/build/deps_install/include  -fPIC -fcoroutines -Wformat -Wextra -Werror -Wno-missing-field-initializers -Wno-error=deprecated-declarations -O2 -g -DNDEBUG -std=c++20 -fPIE -o CMakeFiles/client.dir/client.cc.o -c /mnt/data/fastblock/src/msg/demo/client.cc",
+  "file": "/mnt/data/fastblock/src/msg/demo/client.cc",
+  "output": "src/msg/demo/CMakeFiles/client.dir/client.cc.o"
+},
+{
+  "directory": "/mnt/data/fastblock/build/src/rpc",
+  "command": "/usr/bin/c++  -I/mnt/data/fastblock/src -I/mnt/data/fastblock/src/include  -fPIC -fcoroutines -Wformat -Wextra -Werror -Wno-missing-field-initializers -Wno-error=deprecated-declarations -O2 -g -DNDEBUG -std=c++20 -fPIC -o CMakeFiles/fastblock_raft_msg.dir/common_msg.pb.cc.o -c /mnt/data/fastblock/src/rpc/common_msg.pb.cc",
+  "file": "/mnt/data/fastblock/src/rpc/common_msg.pb.cc",
+  "output": "src/rpc/CMakeFiles/fastblock_raft_msg.dir/common_msg.pb.cc.o"
+},
+{
+  "directory": "/mnt/data/fastblock/build/src/rpc",
+  "command": "/usr/bin/c++  -I/mnt/data/fastblock/src -I/mnt/data/fastblock/src/include  -fPIC -fcoroutines -Wformat -Wextra -Werror -Wno-missing-field-initializers -Wno-error=deprecated-declarations -O2 -g -DNDEBUG -std=c++20 -fPIC -o CMakeFiles/fastblock_raft_msg.dir/raft_msg.pb.cc.o -c /mnt/data/fastblock/src/rpc/raft_msg.pb.cc",
+  "file": "/mnt/data/fastblock/src/rpc/raft_msg.pb.cc",
+  "output": "src/rpc/CMakeFiles/fastblock_raft_msg.dir/raft_msg.pb.cc.o"
+},
+{
+  "directory": "/mnt/data/fastblock/build/src/rpc",
+  "command": "/usr/bin/c++  -I/mnt/data/fastblock/src -I/mnt/data/fastblock/src/include  -fPIC -fcoroutines -Wformat -Wextra -Werror -Wno-missing-field-initializers -Wno-error=deprecated-declarations -O2 -g -DNDEBUG -std=c++20 -fPIC -o CMakeFiles/fastblock_osd_msg.dir/common_msg.pb.cc.o -c /mnt/data/fastblock/src/rpc/common_msg.pb.cc",
+  "file": "/mnt/data/fastblock/src/rpc/common_msg.pb.cc",
+  "output": "src/rpc/CMakeFiles/fastblock_osd_msg.dir/common_msg.pb.cc.o"
+},
+{
+  "directory": "/mnt/data/fastblock/build/src/rpc",
+  "command": "/usr/bin/c++  -I/mnt/data/fastblock/src -I/mnt/data/fastblock/src/include  -fPIC -fcoroutines -Wformat -Wextra -Werror -Wno-missing-field-initializers -Wno-error=deprecated-declarations -O2 -g -DNDEBUG -std=c++20 -fPIC -o CMakeFiles/fastblock_osd_msg.dir/osd_msg.pb.cc.o -c /mnt/data/fastblock/src/rpc/osd_msg.pb.cc",
+  "file": "/mnt/data/fastblock/src/rpc/osd_msg.pb.cc",
+  "output": "src/rpc/CMakeFiles/fastblock_osd_msg.dir/osd_msg.pb.cc.o"
+},
+{
+  "directory": "/mnt/data/fastblock/build/src/raft",
+  "command": "/usr/bin/c++  -I/mnt/data/fastblock/src -I/mnt/data/fastblock/src/include -isystem /mnt/data/fastblock/build/deps_install/include  -fPIC -fcoroutines -Wformat -Wextra -Werror -Wno-missing-field-initializers -Wno-error=deprecated-declarations -O2 -g -DNDEBUG -std=c++20 -fPIC -o CMakeFiles/fastblock_raft.dir/pg_group.cc.o -c /mnt/data/fastblock/src/raft/pg_group.cc",
+  "file": "/mnt/data/fastblock/src/raft/pg_group.cc",
+  "output": "src/raft/CMakeFiles/fastblock_raft.dir/pg_group.cc.o"
+},
+{
+  "directory": "/mnt/data/fastblock/build/src/raft",
+  "command": "/usr/bin/c++  -I/mnt/data/fastblock/src -I/mnt/data/fastblock/src/include -isystem /mnt/data/fastblock/build/deps_install/include  -fPIC -fcoroutines -Wformat -Wextra -Werror -Wno-missing-field-initializers -Wno-error=deprecated-declarations -O2 -g -DNDEBUG -std=c++20 -fPIC -o CMakeFiles/fastblock_raft.dir/raft_log.cc.o -c /mnt/data/fastblock/src/raft/raft_log.cc",
+  "file": "/mnt/data/fastblock/src/raft/raft_log.cc",
+  "output": "src/raft/CMakeFiles/fastblock_raft.dir/raft_log.cc.o"
+},
+{
+  "directory": "/mnt/data/fastblock/build/src/raft",
+  "command": "/usr/bin/c++  -I/mnt/data/fastblock/src -I/mnt/data/fastblock/src/include -isystem /mnt/data/fastblock/build/deps_install/include  -fPIC -fcoroutines -Wformat -Wextra -Werror -Wno-missing-field-initializers -Wno-error=deprecated-declarations -O2 -g -DNDEBUG -std=c++20 -fPIC -o CMakeFiles/fastblock_raft.dir/raft_node.cc.o -c /mnt/data/fastblock/src/raft/raft_node.cc",
+  "file": "/mnt/data/fastblock/src/raft/raft_node.cc",
+  "output": "src/raft/CMakeFiles/fastblock_raft.dir/raft_node.cc.o"
+},
+{
+  "directory": "/mnt/data/fastblock/build/src/raft",
+  "command": "/usr/bin/c++  -I/mnt/data/fastblock/src -I/mnt/data/fastblock/src/include -isystem /mnt/data/fastblock/build/deps_install/include  -fPIC -fcoroutines -Wformat -Wextra -Werror -Wno-missing-field-initializers -Wno-error=deprecated-declarations -O2 -g -DNDEBUG -std=c++20 -fPIC -o CMakeFiles/fastblock_raft.dir/raft_server.cc.o -c /mnt/data/fastblock/src/raft/raft_server.cc",
+  "file": "/mnt/data/fastblock/src/raft/raft_server.cc",
+  "output": "src/raft/CMakeFiles/fastblock_raft.dir/raft_server.cc.o"
+},
+{
+  "directory": "/mnt/data/fastblock/build/src/raft",
+  "command": "/usr/bin/c++  -I/mnt/data/fastblock/src -I/mnt/data/fastblock/src/include -isystem /mnt/data/fastblock/build/deps_install/include  -fPIC -fcoroutines -Wformat -Wextra -Werror -Wno-missing-field-initializers -Wno-error=deprecated-declarations -O2 -g -DNDEBUG -std=c++20 -fPIC -o CMakeFiles/fastblock_raft.dir/state_machine.cc.o -c /mnt/data/fastblock/src/raft/state_machine.cc",
+  "file": "/mnt/data/fastblock/src/raft/state_machine.cc",
+  "output": "src/raft/CMakeFiles/fastblock_raft.dir/state_machine.cc.o"
+},
+{
+  "directory": "/mnt/data/fastblock/build/src/raft",
+  "command": "/usr/bin/c++  -I/mnt/data/fastblock/src -I/mnt/data/fastblock/src/include -isystem /mnt/data/fastblock/build/deps_install/include  -fPIC -fcoroutines -Wformat -Wextra -Werror -Wno-missing-field-initializers -Wno-error=deprecated-declarations -O2 -g -DNDEBUG -std=c++20 -fPIC -o CMakeFiles/fastblock_raft.dir/raft_client_protocol.cc.o -c /mnt/data/fastblock/src/raft/raft_client_protocol.cc",
+  "file": "/mnt/data/fastblock/src/raft/raft_client_protocol.cc",
+  "output": "src/raft/CMakeFiles/fastblock_raft.dir/raft_client_protocol.cc.o"
+},
+{
+  "directory": "/mnt/data/fastblock/build/src/raft",
+  "command": "/usr/bin/c++  -I/mnt/data/fastblock/src -I/mnt/data/fastblock/src/include -isystem /mnt/data/fastblock/build/deps_install/include  -fPIC -fcoroutines -Wformat -Wextra -Werror -Wno-missing-field-initializers -Wno-error=deprecated-declarations -O2 -g -DNDEBUG -std=c++20 -fPIC -o CMakeFiles/fastblock_raft.dir/append_entry_buffer.cc.o -c /mnt/data/fastblock/src/raft/append_entry_buffer.cc",
+  "file": "/mnt/data/fastblock/src/raft/append_entry_buffer.cc",
+  "output": "src/raft/CMakeFiles/fastblock_raft.dir/append_entry_buffer.cc.o"
+},
+{
+  "directory": "/mnt/data/fastblock/build/src/raft",
+  "command": "/usr/bin/c++  -I/mnt/data/fastblock/src -I/mnt/data/fastblock/src/include -isystem /mnt/data/fastblock/build/deps_install/include  -fPIC -fcoroutines -Wformat -Wextra -Werror -Wno-missing-field-initializers -Wno-error=deprecated-declarations -O2 -g -DNDEBUG -std=c++20 -fPIC -o CMakeFiles/fastblock_raft.dir/configuration_manager.cc.o -c /mnt/data/fastblock/src/raft/configuration_manager.cc",
+  "file": "/mnt/data/fastblock/src/raft/configuration_manager.cc",
+  "output": "src/raft/CMakeFiles/fastblock_raft.dir/configuration_manager.cc.o"
+},
+{
+  "directory": "/mnt/data/fastblock/build/src/localstore",
+  "command": "/usr/bin/c++  -I/mnt/data/fastblock/src -I/mnt/data/fastblock/src/include -isystem /mnt/data/fastblock/build/deps_install/include  -fPIC -fcoroutines -Wformat -Wextra -Werror -Wno-missing-field-initializers -Wno-error=deprecated-declarations -O2 -g -DNDEBUG -std=c++20 -fPIC -Wno-error=unused-variable -Wno-error=pointer-arith -Wno-error=write-strings -o CMakeFiles/fastblock_localstore.dir/object_store.cc.o -c /mnt/data/fastblock/src/localstore/object_store.cc",
+  "file": "/mnt/data/fastblock/src/localstore/object_store.cc",
+  "output": "src/localstore/CMakeFiles/fastblock_localstore.dir/object_store.cc.o"
+},
+{
+  "directory": "/mnt/data/fastblock/build/src/localstore",
+  "command": "/usr/bin/c++  -I/mnt/data/fastblock/src -I/mnt/data/fastblock/src/include -isystem /mnt/data/fastblock/build/deps_install/include  -fPIC -fcoroutines -Wformat -Wextra -Werror -Wno-missing-field-initializers -Wno-error=deprecated-declarations -O2 -g -DNDEBUG -std=c++20 -fPIC -Wno-error=unused-variable -Wno-error=pointer-arith -Wno-error=write-strings -o CMakeFiles/fastblock_localstore.dir/rolling_blob.cc.o -c /mnt/data/fastblock/src/localstore/rolling_blob.cc",
+  "file": "/mnt/data/fastblock/src/localstore/rolling_blob.cc",
+  "output": "src/localstore/CMakeFiles/fastblock_localstore.dir/rolling_blob.cc.o"
+},
+{
+  "directory": "/mnt/data/fastblock/build/src/localstore",
+  "command": "/usr/bin/c++  -I/mnt/data/fastblock/src -I/mnt/data/fastblock/src/include -isystem /mnt/data/fastblock/build/deps_install/include  -fPIC -fcoroutines -Wformat -Wextra -Werror -Wno-missing-field-initializers -Wno-error=deprecated-declarations -O2 -g -DNDEBUG -std=c++20 -fPIC -Wno-error=unused-variable -Wno-error=pointer-arith -Wno-error=write-strings -o CMakeFiles/fastblock_localstore.dir/buffer_pool.cc.o -c /mnt/data/fastblock/src/localstore/buffer_pool.cc",
+  "file": "/mnt/data/fastblock/src/localstore/buffer_pool.cc",
+  "output": "src/localstore/CMakeFiles/fastblock_localstore.dir/buffer_pool.cc.o"
+},
+{
+  "directory": "/mnt/data/fastblock/build/src/localstore",
+  "command": "/usr/bin/c++  -I/mnt/data/fastblock/src -I/mnt/data/fastblock/src/include -isystem /mnt/data/fastblock/build/deps_install/include  -fPIC -fcoroutines -Wformat -Wextra -Werror -Wno-missing-field-initializers -Wno-error=deprecated-declarations -O2 -g -DNDEBUG -std=c++20 -fPIC -Wno-error=unused-variable -Wno-error=pointer-arith -Wno-error=write-strings -o CMakeFiles/fastblock_localstore.dir/spdk_buffer.cc.o -c /mnt/data/fastblock/src/localstore/spdk_buffer.cc",
+  "file": "/mnt/data/fastblock/src/localstore/spdk_buffer.cc",
+  "output": "src/localstore/CMakeFiles/fastblock_localstore.dir/spdk_buffer.cc.o"
+},
+{
+  "directory": "/mnt/data/fastblock/build/src/localstore",
+  "command": "/usr/bin/c++  -I/mnt/data/fastblock/src -I/mnt/data/fastblock/src/include -isystem /mnt/data/fastblock/build/deps_install/include  -fPIC -fcoroutines -Wformat -Wextra -Werror -Wno-missing-field-initializers -Wno-error=deprecated-declarations -O2 -g -DNDEBUG -std=c++20 -fPIC -Wno-error=unused-variable -Wno-error=pointer-arith -Wno-error=write-strings -o CMakeFiles/fastblock_localstore.dir/storage_manager.cc.o -c /mnt/data/fastblock/src/localstore/storage_manager.cc",
+  "file": "/mnt/data/fastblock/src/localstore/storage_manager.cc",
+  "output": "src/localstore/CMakeFiles/fastblock_localstore.dir/storage_manager.cc.o"
+},
+{
+  "directory": "/mnt/data/fastblock/build/src/localstore",
+  "command": "/usr/bin/c++  -I/mnt/data/fastblock/src -I/mnt/data/fastblock/src/include -isystem /mnt/data/fastblock/build/deps_install/include  -fPIC -fcoroutines -Wformat -Wextra -Werror -Wno-missing-field-initializers -Wno-error=deprecated-declarations -O2 -g -DNDEBUG -std=c++20 -fPIC -Wno-error=unused-variable -Wno-error=pointer-arith -Wno-error=write-strings -o CMakeFiles/fastblock_localstore.dir/blob_manager.cc.o -c /mnt/data/fastblock/src/localstore/blob_manager.cc",
+  "file": "/mnt/data/fastblock/src/localstore/blob_manager.cc",
+  "output": "src/localstore/CMakeFiles/fastblock_localstore.dir/blob_manager.cc.o"
+},
+{
+  "directory": "/mnt/data/fastblock/build/src/localstore",
+  "command": "/usr/bin/c++  -I/mnt/data/fastblock/src -I/mnt/data/fastblock/src/include -isystem /mnt/data/fastblock/build/deps_install/include  -fPIC -fcoroutines -Wformat -Wextra -Werror -Wno-missing-field-initializers -Wno-error=deprecated-declarations -O2 -g -DNDEBUG -std=c++20 -fPIC -Wno-error=unused-variable -Wno-error=pointer-arith -Wno-error=write-strings -o CMakeFiles/fastblock_localstore.dir/kv_store.cc.o -c /mnt/data/fastblock/src/localstore/kv_store.cc",
+  "file": "/mnt/data/fastblock/src/localstore/kv_store.cc",
+  "output": "src/localstore/CMakeFiles/fastblock_localstore.dir/kv_store.cc.o"
+},
+{
+  "directory": "/mnt/data/fastblock/build/src/localstore",
+  "command": "/usr/bin/c++  -I/mnt/data/fastblock/src -I/mnt/data/fastblock/src/include -isystem /mnt/data/fastblock/build/deps_install/include  -fPIC -fcoroutines -Wformat -Wextra -Werror -Wno-missing-field-initializers -Wno-error=deprecated-declarations -O2 -g -DNDEBUG -std=c++20 -fPIC -Wno-error=unused-variable -Wno-error=pointer-arith -Wno-error=write-strings -o CMakeFiles/fastblock_localstore.dir/kv_checkpoint.cc.o -c /mnt/data/fastblock/src/localstore/kv_checkpoint.cc",
+  "file": "/mnt/data/fastblock/src/localstore/kv_checkpoint.cc",
+  "output": "src/localstore/CMakeFiles/fastblock_localstore.dir/kv_checkpoint.cc.o"
+},
+{
+  "directory": "/mnt/data/fastblock/build/src/localstore",
+  "command": "/usr/bin/c++  -I/mnt/data/fastblock/src -I/mnt/data/fastblock/src/include -isystem /mnt/data/fastblock/build/deps_install/include  -fPIC -fcoroutines -Wformat -Wextra -Werror -Wno-missing-field-initializers -Wno-error=deprecated-declarations -O2 -g -DNDEBUG -std=c++20 -fPIC -Wno-error=unused-variable -Wno-error=pointer-arith -Wno-error=write-strings -o CMakeFiles/fastblock_localstore.dir/blob_pool.cc.o -c /mnt/data/fastblock/src/localstore/blob_pool.cc",
+  "file": "/mnt/data/fastblock/src/localstore/blob_pool.cc",
+  "output": "src/localstore/CMakeFiles/fastblock_localstore.dir/blob_pool.cc.o"
+},
+{
+  "directory": "/mnt/data/fastblock/build/src/localstore",
+  "command": "/usr/bin/c++  -I/mnt/data/fastblock/src -I/mnt/data/fastblock/src/include -isystem /mnt/data/fastblock/build/deps_install/include  -fPIC -fcoroutines -Wformat -Wextra -Werror -Wno-missing-field-initializers -Wno-error=deprecated-declarations -O2 -g -DNDEBUG -std=c++20 -fPIC -Wno-error=unused-variable -Wno-error=pointer-arith -Wno-error=write-strings -o CMakeFiles/fastblock_localstore.dir/disk_log.cc.o -c /mnt/data/fastblock/src/localstore/disk_log.cc",
+  "file": "/mnt/data/fastblock/src/localstore/disk_log.cc",
+  "output": "src/localstore/CMakeFiles/fastblock_localstore.dir/disk_log.cc.o"
+},
+{
+  "directory": "/mnt/data/fastblock/build/src/localstore/demo",
+  "command": "/usr/bin/c++  -I/mnt/data/fastblock/src/localstore/demo -I/mnt/data/fastblock/src -I/mnt/data/fastblock/src/include -isystem /mnt/data/fastblock/build/deps_install/include  -fPIC -fcoroutines -Wformat -Wextra -Werror -Wno-missing-field-initializers -Wno-error=deprecated-declarations -O2 -g -DNDEBUG -std=c++20 -fPIE -Wno-error=write-strings -o CMakeFiles/demo_test.dir/test.cc.o -c /mnt/data/fastblock/src/localstore/demo/test.cc",
+  "file": "/mnt/data/fastblock/src/localstore/demo/test.cc",
+  "output": "src/localstore/demo/CMakeFiles/demo_test.dir/test.cc.o"
+},
+{
+  "directory": "/mnt/data/fastblock/build/src/localstore/demo",
+  "command": "/usr/bin/c++  -I/mnt/data/fastblock/src/localstore/demo -I/mnt/data/fastblock/src -I/mnt/data/fastblock/src/include -isystem /mnt/data/fastblock/build/deps_install/include  -fPIC -fcoroutines -Wformat -Wextra -Werror -Wno-missing-field-initializers -Wno-error=deprecated-declarations -O2 -g -DNDEBUG -std=c++20 -fPIE -Wno-error=write-strings -o CMakeFiles/blobpool_test.dir/blobpool_test.cc.o -c /mnt/data/fastblock/src/localstore/demo/blobpool_test.cc",
+  "file": "/mnt/data/fastblock/src/localstore/demo/blobpool_test.cc",
+  "output": "src/localstore/demo/CMakeFiles/blobpool_test.dir/blobpool_test.cc.o"
+},
+{
+  "directory": "/mnt/data/fastblock/build/src/osd",
+  "command": "/usr/bin/c++  -I/mnt/data/fastblock/src/osd -I/mnt/data/fastblock/src -I/mnt/data/fastblock/src/include -isystem /mnt/data/fastblock/build/deps_install/include  -fPIC -fcoroutines -Wformat -Wextra -Werror -Wno-missing-field-initializers -Wno-error=deprecated-declarations -O2 -g -DNDEBUG -std=c++20 -fPIE -o CMakeFiles/fastblock-osd.dir/osd.cc.o -c /mnt/data/fastblock/src/osd/osd.cc",
+  "file": "/mnt/data/fastblock/src/osd/osd.cc",
+  "output": "src/osd/CMakeFiles/fastblock-osd.dir/osd.cc.o"
+},
+{
+  "directory": "/mnt/data/fastblock/build/src/osd",
+  "command": "/usr/bin/c++  -I/mnt/data/fastblock/src/osd -I/mnt/data/fastblock/src -I/mnt/data/fastblock/src/include -isystem /mnt/data/fastblock/build/deps_install/include  -fPIC -fcoroutines -Wformat -Wextra -Werror -Wno-missing-field-initializers -Wno-error=deprecated-declarations -O2 -g -DNDEBUG -std=c++20 -fPIE -o CMakeFiles/fastblock-osd.dir/osd_service.cc.o -c /mnt/data/fastblock/src/osd/osd_service.cc",
+  "file": "/mnt/data/fastblock/src/osd/osd_service.cc",
+  "output": "src/osd/CMakeFiles/fastblock-osd.dir/osd_service.cc.o"
+},
+{
+  "directory": "/mnt/data/fastblock/build/src/osd",
+  "command": "/usr/bin/c++  -I/mnt/data/fastblock/src/osd -I/mnt/data/fastblock/src -I/mnt/data/fastblock/src/include -isystem /mnt/data/fastblock/build/deps_install/include  -fPIC -fcoroutines -Wformat -Wextra -Werror -Wno-missing-field-initializers -Wno-error=deprecated-declarations -O2 -g -DNDEBUG -std=c++20 -fPIE -o CMakeFiles/fastblock-osd.dir/partition_manager.cc.o -c /mnt/data/fastblock/src/osd/partition_manager.cc",
+  "file": "/mnt/data/fastblock/src/osd/partition_manager.cc",
+  "output": "src/osd/CMakeFiles/fastblock-osd.dir/partition_manager.cc.o"
+},
+{
+  "directory": "/mnt/data/fastblock/build/src/osd",
+  "command": "/usr/bin/c++  -I/mnt/data/fastblock/src/osd -I/mnt/data/fastblock/src -I/mnt/data/fastblock/src/include -isystem /mnt/data/fastblock/build/deps_install/include  -fPIC -fcoroutines -Wformat -Wextra -Werror -Wno-missing-field-initializers -Wno-error=deprecated-declarations -O2 -g -DNDEBUG -std=c++20 -fPIE -o CMakeFiles/fastblock-osd.dir/osd_stm.cc.o -c /mnt/data/fastblock/src/osd/osd_stm.cc",
+  "file": "/mnt/data/fastblock/src/osd/osd_stm.cc",
+  "output": "src/osd/CMakeFiles/fastblock-osd.dir/osd_stm.cc.o"
+},
+{
+  "directory": "/mnt/data/fastblock/build/src/osd",
+  "command": "/usr/bin/c++  -I/mnt/data/fastblock/src/osd -I/mnt/data/fastblock/src -I/mnt/data/fastblock/src/include -isystem /mnt/data/fastblock/build/deps_install/include  -fPIC -fcoroutines -Wformat -Wextra -Werror -Wno-missing-field-initializers -Wno-error=deprecated-declarations -O2 -g -DNDEBUG -std=c++20 -fPIE -o CMakeFiles/fastblock-osd.dir/data_statistics.cc.o -c /mnt/data/fastblock/src/osd/data_statistics.cc",
+  "file": "/mnt/data/fastblock/src/osd/data_statistics.cc",
+  "output": "src/osd/CMakeFiles/fastblock-osd.dir/data_statistics.cc.o"
+},
+{
+  "directory": "/mnt/data/fastblock/build/src/osd",
+  "command": "/usr/bin/c++  -I/mnt/data/fastblock/src/osd -I/mnt/data/fastblock/src -I/mnt/data/fastblock/src/include -isystem /mnt/data/fastblock/build/deps_install/include  -fPIC -fcoroutines -Wformat -Wextra -Werror -Wno-missing-field-initializers -Wno-error=deprecated-declarations -O2 -g -DNDEBUG -std=c++20 -fPIE -o CMakeFiles/fastblock-osd.dir/mon_client.cc.o -c /mnt/data/fastblock/src/osd/mon_client.cc",
+  "file": "/mnt/data/fastblock/src/osd/mon_client.cc",
+  "output": "src/osd/CMakeFiles/fastblock-osd.dir/mon_client.cc.o"
+},
+{
+  "directory": "/mnt/data/fastblock/build/src/monclient",
+  "command": "/usr/bin/c++  -I/mnt/data/fastblock/src -I/mnt/data/fastblock/src/include -isystem /mnt/data/fastblock/build/deps_install/include  -fPIC -fcoroutines -Wformat -Wextra -Werror -Wno-missing-field-initializers -Wno-error=deprecated-declarations -O2 -g -DNDEBUG -std=c++20 -fPIC -o CMakeFiles/fastblock_monclient.dir/log_components.cc.o -c /mnt/data/fastblock/src/monclient/log_components.cc",
+  "file": "/mnt/data/fastblock/src/monclient/log_components.cc",
+  "output": "src/monclient/CMakeFiles/fastblock_monclient.dir/log_components.cc.o"
+},
+{
+  "directory": "/mnt/data/fastblock/build/src/monclient",
+  "command": "/usr/bin/c++  -I/mnt/data/fastblock/src -I/mnt/data/fastblock/src/include -isystem /mnt/data/fastblock/build/deps_install/include  -fPIC -fcoroutines -Wformat -Wextra -Werror -Wno-missing-field-initializers -Wno-error=deprecated-declarations -O2 -g -DNDEBUG -std=c++20 -fPIC -o CMakeFiles/fastblock_monclient.dir/messages.pb.cc.o -c /mnt/data/fastblock/src/monclient/messages.pb.cc",
+  "file": "/mnt/data/fastblock/src/monclient/messages.pb.cc",
+  "output": "src/monclient/CMakeFiles/fastblock_monclient.dir/messages.pb.cc.o"
+},
+{
+  "directory": "/mnt/data/fastblock/build/src/monclient",
+  "command": "/usr/bin/c++  -I/mnt/data/fastblock/src -I/mnt/data/fastblock/src/include -isystem /mnt/data/fastblock/build/deps_install/include  -fPIC -fcoroutines -Wformat -Wextra -Werror -Wno-missing-field-initializers -Wno-error=deprecated-declarations -O2 -g -DNDEBUG -std=c++20 -fPIC -o CMakeFiles/fastblock_monclient.dir/client.cc.o -c /mnt/data/fastblock/src/monclient/client.cc",
+  "file": "/mnt/data/fastblock/src/monclient/client.cc",
+  "output": "src/monclient/CMakeFiles/fastblock_monclient.dir/client.cc.o"
+},
+{
+  "directory": "/mnt/data/fastblock/build/src/client",
+  "command": "/usr/bin/c++  -I/mnt/data/fastblock/src -I/mnt/data/fastblock/src/include -isystem /mnt/data/fastblock/build/deps_install/include  -fPIC -fcoroutines -Wformat -Wextra -Werror -Wno-missing-field-initializers -Wno-error=deprecated-declarations -O2 -g -DNDEBUG -std=c++20 -fPIC -Wno-error=format= -o CMakeFiles/fastblock_fbclient.dir/libfblock.cc.o -c /mnt/data/fastblock/src/client/libfblock.cc",
+  "file": "/mnt/data/fastblock/src/client/libfblock.cc",
+  "output": "src/client/CMakeFiles/fastblock_fbclient.dir/libfblock.cc.o"
+},
+{
+  "directory": "/mnt/data/fastblock/build/src/client",
+  "command": "/usr/bin/c++  -I/mnt/data/fastblock/src -I/mnt/data/fastblock/src/include -isystem /mnt/data/fastblock/build/deps_install/include  -fPIC -fcoroutines -Wformat -Wextra -Werror -Wno-missing-field-initializers -Wno-error=deprecated-declarations -O2 -g -DNDEBUG -std=c++20 -fPIC -Wno-error=format= -o CMakeFiles/fastblock_fbclient.dir/fb_client.cc.o -c /mnt/data/fastblock/src/client/fb_client.cc",
+  "file": "/mnt/data/fastblock/src/client/fb_client.cc",
+  "output": "src/client/CMakeFiles/fastblock_fbclient.dir/fb_client.cc.o"
+},
+{
+  "directory": "/mnt/data/fastblock/build/src/bdev",
+  "command": "/usr/bin/c++  -I/mnt/data/fastblock/src/bdev -I/mnt/data/fastblock/src -I/mnt/data/fastblock/src/include -isystem /mnt/data/fastblock/build/deps_install/include  -fPIC -fcoroutines -Wformat -Wextra -Werror -Wno-missing-field-initializers -Wno-error=deprecated-declarations -O2 -g -DNDEBUG -std=c++20 -fPIE -o CMakeFiles/fastblock-vhost.dir/global.cc.o -c /mnt/data/fastblock/src/bdev/global.cc",
+  "file": "/mnt/data/fastblock/src/bdev/global.cc",
+  "output": "src/bdev/CMakeFiles/fastblock-vhost.dir/global.cc.o"
+},
+{
+  "directory": "/mnt/data/fastblock/build/src/bdev",
+  "command": "/usr/bin/c++  -I/mnt/data/fastblock/src/bdev -I/mnt/data/fastblock/src -I/mnt/data/fastblock/src/include -isystem /mnt/data/fastblock/build/deps_install/include  -fPIC -fcoroutines -Wformat -Wextra -Werror -Wno-missing-field-initializers -Wno-error=deprecated-declarations -O2 -g -DNDEBUG -std=c++20 -fPIE -o CMakeFiles/fastblock-vhost.dir/common.cc.o -c /mnt/data/fastblock/src/bdev/common.cc",
+  "file": "/mnt/data/fastblock/src/bdev/common.cc",
+  "output": "src/bdev/CMakeFiles/fastblock-vhost.dir/common.cc.o"
+},
+{
+  "directory": "/mnt/data/fastblock/build/src/bdev",
+  "command": "/usr/bin/c++  -I/mnt/data/fastblock/src/bdev -I/mnt/data/fastblock/src -I/mnt/data/fastblock/src/include -isystem /mnt/data/fastblock/build/deps_install/include  -fPIC -fcoroutines -Wformat -Wextra -Werror -Wno-missing-field-initializers -Wno-error=deprecated-declarations -O2 -g -DNDEBUG -std=c++20 -fPIE -o CMakeFiles/fastblock-vhost.dir/bdev_fastblock.cc.o -c /mnt/data/fastblock/src/bdev/bdev_fastblock.cc",
+  "file": "/mnt/data/fastblock/src/bdev/bdev_fastblock.cc",
+  "output": "src/bdev/CMakeFiles/fastblock-vhost.dir/bdev_fastblock.cc.o"
+},
+{
+  "directory": "/mnt/data/fastblock/build/src/bdev",
+  "command": "/usr/bin/c++  -I/mnt/data/fastblock/src/bdev -I/mnt/data/fastblock/src -I/mnt/data/fastblock/src/include -isystem /mnt/data/fastblock/build/deps_install/include  -fPIC -fcoroutines -Wformat -Wextra -Werror -Wno-missing-field-initializers -Wno-error=deprecated-declarations -O2 -g -DNDEBUG -std=c++20 -fPIE -o CMakeFiles/fastblock-vhost.dir/bdev_fastblock_rpc.cc.o -c /mnt/data/fastblock/src/bdev/bdev_fastblock_rpc.cc",
+  "file": "/mnt/data/fastblock/src/bdev/bdev_fastblock_rpc.cc",
+  "output": "src/bdev/CMakeFiles/fastblock-vhost.dir/bdev_fastblock_rpc.cc.o"
+},
+{
+  "directory": "/mnt/data/fastblock/build/src/bdev",
+  "command": "/usr/bin/c++  -I/mnt/data/fastblock/src/bdev -I/mnt/data/fastblock/src -I/mnt/data/fastblock/src/include -isystem /mnt/data/fastblock/build/deps_install/include  -fPIC -fcoroutines -Wformat -Wextra -Werror -Wno-missing-field-initializers -Wno-error=deprecated-declarations -O2 -g -DNDEBUG -std=c++20 -fPIE -o CMakeFiles/fastblock-vhost.dir/vhost.cc.o -c /mnt/data/fastblock/src/bdev/vhost.cc",
+  "file": "/mnt/data/fastblock/src/bdev/vhost.cc",
+  "output": "src/bdev/CMakeFiles/fastblock-vhost.dir/vhost.cc.o"
+},
+{
+  "directory": "/mnt/data/fastblock/build/src/bdev",
+  "command": "/usr/bin/c++  -I/mnt/data/fastblock/src/bdev -I/mnt/data/fastblock/src -I/mnt/data/fastblock/src/include -isystem /mnt/data/fastblock/build/deps_install/include  -fPIC -fcoroutines -Wformat -Wextra -Werror -Wno-missing-field-initializers -Wno-error=deprecated-declarations -O2 -g -DNDEBUG -std=c++20 -fPIE -o CMakeFiles/fastblock-nvmf-tgt.dir/global.cc.o -c /mnt/data/fastblock/src/bdev/global.cc",
+  "file": "/mnt/data/fastblock/src/bdev/global.cc",
+  "output": "src/bdev/CMakeFiles/fastblock-nvmf-tgt.dir/global.cc.o"
+},
+{
+  "directory": "/mnt/data/fastblock/build/src/bdev",
+  "command": "/usr/bin/c++  -I/mnt/data/fastblock/src/bdev -I/mnt/data/fastblock/src -I/mnt/data/fastblock/src/include -isystem /mnt/data/fastblock/build/deps_install/include  -fPIC -fcoroutines -Wformat -Wextra -Werror -Wno-missing-field-initializers -Wno-error=deprecated-declarations -O2 -g -DNDEBUG -std=c++20 -fPIE -o CMakeFiles/fastblock-nvmf-tgt.dir/common.cc.o -c /mnt/data/fastblock/src/bdev/common.cc",
+  "file": "/mnt/data/fastblock/src/bdev/common.cc",
+  "output": "src/bdev/CMakeFiles/fastblock-nvmf-tgt.dir/common.cc.o"
+},
+{
+  "directory": "/mnt/data/fastblock/build/src/bdev",
+  "command": "/usr/bin/c++  -I/mnt/data/fastblock/src/bdev -I/mnt/data/fastblock/src -I/mnt/data/fastblock/src/include -isystem /mnt/data/fastblock/build/deps_install/include  -fPIC -fcoroutines -Wformat -Wextra -Werror -Wno-missing-field-initializers -Wno-error=deprecated-declarations -O2 -g -DNDEBUG -std=c++20 -fPIE -o CMakeFiles/fastblock-nvmf-tgt.dir/bdev_fastblock.cc.o -c /mnt/data/fastblock/src/bdev/bdev_fastblock.cc",
+  "file": "/mnt/data/fastblock/src/bdev/bdev_fastblock.cc",
+  "output": "src/bdev/CMakeFiles/fastblock-nvmf-tgt.dir/bdev_fastblock.cc.o"
+},
+{
+  "directory": "/mnt/data/fastblock/build/src/bdev",
+  "command": "/usr/bin/c++  -I/mnt/data/fastblock/src/bdev -I/mnt/data/fastblock/src -I/mnt/data/fastblock/src/include -isystem /mnt/data/fastblock/build/deps_install/include  -fPIC -fcoroutines -Wformat -Wextra -Werror -Wno-missing-field-initializers -Wno-error=deprecated-declarations -O2 -g -DNDEBUG -std=c++20 -fPIE -o CMakeFiles/fastblock-nvmf-tgt.dir/bdev_fastblock_rpc.cc.o -c /mnt/data/fastblock/src/bdev/bdev_fastblock_rpc.cc",
+  "file": "/mnt/data/fastblock/src/bdev/bdev_fastblock_rpc.cc",
+  "output": "src/bdev/CMakeFiles/fastblock-nvmf-tgt.dir/bdev_fastblock_rpc.cc.o"
+},
+{
+  "directory": "/mnt/data/fastblock/build/src/bdev",
+  "command": "/usr/bin/c++  -I/mnt/data/fastblock/src/bdev -I/mnt/data/fastblock/src -I/mnt/data/fastblock/src/include -isystem /mnt/data/fastblock/build/deps_install/include  -fPIC -fcoroutines -Wformat -Wextra -Werror -Wno-missing-field-initializers -Wno-error=deprecated-declarations -O2 -g -DNDEBUG -std=c++20 -fPIE -o CMakeFiles/fastblock-nvmf-tgt.dir/nvmf_tgt.cc.o -c /mnt/data/fastblock/src/bdev/nvmf_tgt.cc",
+  "file": "/mnt/data/fastblock/src/bdev/nvmf_tgt.cc",
+  "output": "src/bdev/CMakeFiles/fastblock-nvmf-tgt.dir/nvmf_tgt.cc.o"
+},
+{
+  "directory": "/mnt/data/fastblock/build/src/bdev",
+  "command": "/usr/bin/c++  -I/mnt/data/fastblock/src/bdev -I/mnt/data/fastblock/src -I/mnt/data/fastblock/src/include -isystem /mnt/data/fastblock/build/deps_install/include  -fPIC -fcoroutines -Wformat -Wextra -Werror -Wno-missing-field-initializers -Wno-error=deprecated-declarations -O2 -g -DNDEBUG -std=c++20 -fPIE -o CMakeFiles/bdevperf.dir/global.cc.o -c /mnt/data/fastblock/src/bdev/global.cc",
+  "file": "/mnt/data/fastblock/src/bdev/global.cc",
+  "output": "src/bdev/CMakeFiles/bdevperf.dir/global.cc.o"
+},
+{
+  "directory": "/mnt/data/fastblock/build/src/bdev",
+  "command": "/usr/bin/c++  -I/mnt/data/fastblock/src/bdev -I/mnt/data/fastblock/src -I/mnt/data/fastblock/src/include -isystem /mnt/data/fastblock/build/deps_install/include  -fPIC -fcoroutines -Wformat -Wextra -Werror -Wno-missing-field-initializers -Wno-error=deprecated-declarations -O2 -g -DNDEBUG -std=c++20 -fPIE -o CMakeFiles/bdevperf.dir/common.cc.o -c /mnt/data/fastblock/src/bdev/common.cc",
+  "file": "/mnt/data/fastblock/src/bdev/common.cc",
+  "output": "src/bdev/CMakeFiles/bdevperf.dir/common.cc.o"
+},
+{
+  "directory": "/mnt/data/fastblock/build/src/bdev",
+  "command": "/usr/bin/c++  -I/mnt/data/fastblock/src/bdev -I/mnt/data/fastblock/src -I/mnt/data/fastblock/src/include -isystem /mnt/data/fastblock/build/deps_install/include  -fPIC -fcoroutines -Wformat -Wextra -Werror -Wno-missing-field-initializers -Wno-error=deprecated-declarations -O2 -g -DNDEBUG -std=c++20 -fPIE -o CMakeFiles/bdevperf.dir/bdev_fastblock.cc.o -c /mnt/data/fastblock/src/bdev/bdev_fastblock.cc",
+  "file": "/mnt/data/fastblock/src/bdev/bdev_fastblock.cc",
+  "output": "src/bdev/CMakeFiles/bdevperf.dir/bdev_fastblock.cc.o"
+},
+{
+  "directory": "/mnt/data/fastblock/build/src/bdev",
+  "command": "/usr/bin/c++  -I/mnt/data/fastblock/src/bdev -I/mnt/data/fastblock/src -I/mnt/data/fastblock/src/include -isystem /mnt/data/fastblock/build/deps_install/include  -fPIC -fcoroutines -Wformat -Wextra -Werror -Wno-missing-field-initializers -Wno-error=deprecated-declarations -O2 -g -DNDEBUG -std=c++20 -fPIE -o CMakeFiles/bdevperf.dir/bdev_fastblock_rpc.cc.o -c /mnt/data/fastblock/src/bdev/bdev_fastblock_rpc.cc",
+  "file": "/mnt/data/fastblock/src/bdev/bdev_fastblock_rpc.cc",
+  "output": "src/bdev/CMakeFiles/bdevperf.dir/bdev_fastblock_rpc.cc.o"
+},
+{
+  "directory": "/mnt/data/fastblock/build/src/bdev",
+  "command": "/usr/bin/c++  -I/mnt/data/fastblock/src/bdev -I/mnt/data/fastblock/src -I/mnt/data/fastblock/src/include -isystem /mnt/data/fastblock/build/deps_install/include  -fPIC -fcoroutines -Wformat -Wextra -Werror -Wno-missing-field-initializers -Wno-error=deprecated-declarations -O2 -g -DNDEBUG -std=c++20 -fPIE -o CMakeFiles/bdevperf.dir/bdevperf.cc.o -c /mnt/data/fastblock/src/bdev/bdevperf.cc",
+  "file": "/mnt/data/fastblock/src/bdev/bdevperf.cc",
+  "output": "src/bdev/CMakeFiles/bdevperf.dir/bdevperf.cc.o"
+},
+{
+  "directory": "/mnt/data/fastblock/build/src/tools/block_bench",
+  "command": "/usr/bin/c++  -I/mnt/data/fastblock/src/tools/block_bench -I/mnt/data/fastblock/src -I/mnt/data/fastblock/src/include -isystem /mnt/data/fastblock/build/deps_install/include  -fPIC -fcoroutines -Wformat -Wextra -Werror -Wno-missing-field-initializers -Wno-error=deprecated-declarations -O2 -g -DNDEBUG -std=c++20 -fPIE -o CMakeFiles/block_bench.dir/block_bench.cc.o -c /mnt/data/fastblock/src/tools/block_bench/block_bench.cc",
+  "file": "/mnt/data/fastblock/src/tools/block_bench/block_bench.cc",
+  "output": "src/tools/block_bench/CMakeFiles/block_bench.dir/block_bench.cc.o"
+},
+{
+  "directory": "/mnt/data/fastblock/build/src/tools/rpc_bench",
+  "command": "/usr/bin/c++  -I/mnt/data/fastblock/src -I/mnt/data/fastblock/src/include -isystem /mnt/data/fastblock/build/deps_install/include  -fPIC -fcoroutines -Wformat -Wextra -Werror -Wno-missing-field-initializers -Wno-error=deprecated-declarations -O2 -g -DNDEBUG -std=c++20 -fPIE -o CMakeFiles/rpc_bench.dir/rpc_bench.pb.cc.o -c /mnt/data/fastblock/src/tools/rpc_bench/rpc_bench.pb.cc",
+  "file": "/mnt/data/fastblock/src/tools/rpc_bench/rpc_bench.pb.cc",
+  "output": "src/tools/rpc_bench/CMakeFiles/rpc_bench.dir/rpc_bench.pb.cc.o"
+},
+{
+  "directory": "/mnt/data/fastblock/build/src/tools/rpc_bench",
+  "command": "/usr/bin/c++  -I/mnt/data/fastblock/src -I/mnt/data/fastblock/src/include -isystem /mnt/data/fastblock/build/deps_install/include  -fPIC -fcoroutines -Wformat -Wextra -Werror -Wno-missing-field-initializers -Wno-error=deprecated-declarations -O2 -g -DNDEBUG -std=c++20 -fPIE -o CMakeFiles/rpc_bench.dir/rpc_bench.cc.o -c /mnt/data/fastblock/src/tools/rpc_bench/rpc_bench.cc",
+  "file": "/mnt/data/fastblock/src/tools/rpc_bench/rpc_bench.cc",
+  "output": "src/tools/rpc_bench/CMakeFiles/rpc_bench.dir/rpc_bench.cc.o"
+},
+{
+  "directory": "/mnt/data/fastblock/build/src/test",
+  "command": "/usr/bin/c++  -I/mnt/data/fastblock/src/test -I/mnt/data/fastblock/src -I/mnt/data/fastblock/src/include -isystem /mnt/data/fastblock/build/deps_install/include  -fPIC -fcoroutines -Wformat -Wextra -Werror -Wno-missing-field-initializers -Wno-error=deprecated-declarations -O2 -g -DNDEBUG -std=c++20 -fPIE -o CMakeFiles/raft_membership.dir/osd_client.cc.o -c /mnt/data/fastblock/src/test/osd_client.cc",
+  "file": "/mnt/data/fastblock/src/test/osd_client.cc",
+  "output": "src/test/CMakeFiles/raft_membership.dir/osd_client.cc.o"
+},
+{
+  "directory": "/mnt/data/fastblock/build/src/test",
+  "command": "/usr/bin/c++  -I/mnt/data/fastblock/src/test -I/mnt/data/fastblock/src -I/mnt/data/fastblock/src/include -isystem /mnt/data/fastblock/build/deps_install/include  -fPIC -fcoroutines -Wformat -Wextra -Werror -Wno-missing-field-initializers -Wno-error=deprecated-declarations -O2 -g -DNDEBUG -std=c++20 -fPIE -o CMakeFiles/raft_membership.dir/raft_membership.cc.o -c /mnt/data/fastblock/src/test/raft_membership.cc",
+  "file": "/mnt/data/fastblock/src/test/raft_membership.cc",
+  "output": "src/test/CMakeFiles/raft_membership.dir/raft_membership.cc.o"
+},
+{
+  "directory": "/mnt/data/fastblock/build/src/utils",
+  "command": "/usr/bin/c++  -I/mnt/data/fastblock/src -I/mnt/data/fastblock/src/include  -fPIC -fcoroutines -Wformat -Wextra -Werror -Wno-missing-field-initializers -Wno-error=deprecated-declarations -O2 -g -DNDEBUG -std=c++20 -fPIC -o CMakeFiles/fastblock_get_core.dir/get_core.cc.o -c /mnt/data/fastblock/src/utils/get_core.cc",
+  "file": "/mnt/data/fastblock/src/utils/get_core.cc",
+  "output": "src/utils/CMakeFiles/fastblock_get_core.dir/get_core.cc.o"
+}
+]

@@ -16,6 +16,7 @@
 #include "types.h"
 #include "rolling_blob.h"
 #include "kv_checkpoint.h"
+#include "kv_wal.h"
 #include "fastblock/utils/utils.h"
 
 #include <spdk/env.h>
@@ -44,6 +45,8 @@ struct kvstore_write_ctx {
 
   kvstore_rw_complete cb_fn;
   void* arg;
+  bool use_wal{false};
+  uint64_t wal_sequence{0};
 };
 
 struct kvstore_read_ctx {
@@ -68,11 +71,21 @@ struct kvstore_ckpt_ctx {
   buffer_list bl;
 };
 
+struct kvstore_recovery_ctx {
+  kvstore* kvs;
+  kv_wal_loader* wal_loader;
+  kv_checkpoint* kv_ckpt;
+
+  kvstore_rw_complete cb_fn;
+  void* arg;
+};
+
 class kvstore {
 public:
     kvstore(rolling_blob* rblob, uint32_t shard_id)
       : rblob(rblob)
-      , checkpoint(shard_id){
+      , checkpoint(shard_id)
+      , wal(shard_id) {
         uint32_t lcore = spdk_env_get_current_core();
         uint32_t sockid = spdk_env_get_socket_id(lcore);
         char* wbuf = (char*)spdk_malloc(32_MB,
@@ -93,7 +106,12 @@ public:
         }
     }
 
+    void init() {
+        wal.init(rblob);
+    }
+
     void start() {
+        wal.start();
         _worker_poller = SPDK_POLLER_REGISTER(worker_poll, this, 100000); // 10ms写一次
         SPDK_INFOLOG(kvlog, "start kvstore in shard %u, thread  %lu\n",
             core_sharded::get_core_sharded().this_shard_id(), utils::get_spdk_thread_id());
@@ -106,6 +124,26 @@ public:
     //只有在load_kvstore时才会调用
     void set_checkpoint_blobid(spdk_blob_id checkpoint_blob_id, spdk_blob_id new_checkpoint_blob_id){
         checkpoint.set_checkpoint_blobid(checkpoint_blob_id, new_checkpoint_blob_id);
+        // 设置 WAl 检查点序列号
+        if (checkpoint_blob_id) {
+            // 从检查点恢复，设置 WAL 检查点序列号
+            wal.set_checkpoint_sequence_from_blob(checkpoint_blob_id);
+        }
+    }
+
+    /// 设置 WAl 配置
+    void set_wal_config(const kv_wal_config& config) {
+        wal.set_config(config);
+    }
+
+    /// 获取 WAl 配置
+    const kv_wal_config& get_wal_config() const {
+        return wal.config();
+    }
+
+    /// 获取 WAl 统计信息
+    const wal_stats& get_wal_stats() const {
+        return wal.stats();
     }
 
     void stop(kvstore_rw_complete cb_fn, void* arg) {
@@ -175,6 +213,7 @@ public:
      * commit: 把当前的op_log追加到磁盘。
      *
      * 现在用户不应该主动调用了，因为poller中会执行。
+     * 优先使用 WAl 写入，保证数据持久化
      */
     void commit(kvstore_rw_complete cb_fn, void* arg) {
         if (working) {
@@ -195,6 +234,44 @@ public:
         ctx->arg = arg;
         ctx->kvs = this;
 
+        // 优先使用 WAL 写入
+        if (_enable_wal) {
+            ctx->use_wal = true;
+            ctx->wal_sequence = wal.next_sequence();
+            
+            // 修复: 正确等待WAL完成后再应用操作和调用回调
+            // 保存操作副本用于后续应用（WAL写入会move走ctx->ops）
+            auto ops_copy = ctx->ops;
+            
+            // 批量写入WAL，使用完成后回调
+            std::vector<wal_op_complete> cbs;
+            std::vector<void*> args;
+            cbs.push_back([this, ops_copy, cb_fn, arg, ctx](void*, int err) {
+                // WAL 写入完成回调
+                if (!err) {
+                    // WAL成功，应用操作到内存
+                    for (auto& op : ops_copy) {
+                        apply_op(op.key, op.value);
+                    }
+                    SPDK_DEBUGLOG(kvlog, "kvstore WAL commit success, sequence: %lu\n", ctx->wal_sequence);
+                    cb_fn(arg, 0);
+                } else {
+                    SPDK_ERRLOG("kvstore WAL commit failed: %d\n", err);
+                    cb_fn(arg, err);
+                }
+                delete ctx;
+            });
+            args.push_back(nullptr);
+            
+            wal.append_batch(std::move(ctx->ops), ctx->wal_sequence, std::move(cbs), std::move(args));
+            
+            SPDK_DEBUGLOG(kvlog, "kvstore commit with WAL, sequence: %lu\n", ctx->wal_sequence);
+            working = false;
+            // 注意: 不再这里调用cb_fn，而是在WAL完成回调中调用
+            return;
+        }
+
+        // 原有逻辑：不使用 WAL
         serialize_op(ctx->ops);
 
         buffer_list bl;
@@ -296,6 +373,10 @@ public:
         if (need_checkpoint()) {
             SPDK_DEBUGLOG(kvlog, "need_checkpoint. op_length:%lu rblob->remain:%lu\n",
                         op_length, rblob->remain());
+            // save checkpoint之前先创建 WAL 检查点
+            if (_enable_wal) {
+                wal.checkpoint([](void*, int err) {}, nullptr);
+            }
             // save checkpoint之后commit
             save_checkpoint(
               [](void* arg, int ckerrno){
@@ -316,6 +397,15 @@ public:
 
     /// TODO: 这里可以改成，判断rblob剩余空间，是否足够op_log下一次写入
     bool need_checkpoint() { return op_length > rblob->remain(); }
+
+    /// 启用/禁用 WAL
+    void enable_wal(bool enable) { _enable_wal = enable; }
+
+    /// 是否启用 WAL
+    bool is_wal_enabled() const { return _enable_wal; }
+
+    /// 获取 WAL 实例
+    kv_wal& get_wal() { return wal; }
 
 public:
     /**
@@ -479,6 +569,29 @@ public:
 
     void replay(kvstore_rw_complete cb_fn, void* arg);
 
+    /// 使用 WAL 恢复（推荐）
+    void replay_with_wal(kvstore_rw_complete cb_fn, void* arg);
+
+    /// 设置 WAL 检查点序列号
+    void set_wal_checkpoint_sequence(uint64_t sequence) {
+        wal.set_checkpoint_sequence(sequence);
+    }
+
+    /// 获取当前 WAL 序列号
+    uint64_t get_wal_sequence() const {
+        return wal.current_sequence();
+    }
+
+    /// 手动触发 WAL 检查点
+    void wal_checkpoint(wal_op_complete cb_fn, void* arg) {
+        wal.checkpoint(cb_fn, arg);
+    }
+
+    /// 清理 WAL 已刷盘的数据
+    void wal_trim(uint64_t sequence, wal_op_complete cb_fn, void* arg) {
+        wal.trim(sequence, cb_fn, arg);
+    }
+
 public:
     absl::flat_hash_map<std::string, std::string> table;
     std::vector<op> op_log;
@@ -488,11 +601,13 @@ public:
     spdk_buffer read_buf;
     rolling_blob* rblob;
     kv_checkpoint checkpoint;
-    // checkpoint和commit都由poller触发执行
+    kv_wal wal;
     struct spdk_poller *_worker_poller;
     bool working = false;
+    bool _enable_wal = true;
 
     friend class kvstore_loader;
+    friend class kv_wal_loader;
 };
 
 class kvstore_loader {
@@ -623,6 +738,65 @@ inline void kvstore::replay(kvstore_rw_complete cb_fn, void* arg) {
       },
       arg);
 
+}
+
+/**
+ * 使用 WAL 进行恢复（推荐方式）
+ * 1. 加载 checkpoint
+ * 2. 使用 WAL loader 恢复日志
+ */
+inline void kvstore::replay_with_wal(kvstore_rw_complete cb_fn, void* arg) {
+    checkpoint.delete_new_blob(
+      [this, cb_fn = std::move(cb_fn)](void *arg, int kverrno) mutable {
+        if(kverrno){
+          cb_fn(arg, kverrno);
+          return;
+        }
+
+        // 先加载 checkpoint
+        load_checkpoint(
+          [this, cb_fn = std::move(cb_fn), arg] (void *arg1, int kverrno) mutable {
+              if(kverrno){
+                  cb_fn(arg, kverrno);
+                  return;
+              }
+              
+              // 使用 WAL loader 恢复
+              auto wal_loader = new kv_wal_loader(rblob);
+              uint64_t checkpoint_seq = wal.checkpoint_sequence();
+              
+              SPDK_DEBUGLOG(kvlog, "replay_with_wal: checkpoint sequence=%lu\n", checkpoint_seq);
+              
+              wal_loader->recover(checkpoint_seq,
+                [this, wal_loader, arg, cb_fn = std::move(cb_fn)](void*, int err) mutable {
+                    if(err){
+                        SPDK_ERRLOG("WAL recovery failed: %d\n", err);
+                        delete wal_loader;
+                        cb_fn(arg, err);
+                        return;
+                    }
+                    
+                    // 应用恢复的操作
+                    for (auto& op : wal_loader->get_recovered_ops()) {
+                        apply_op(op.key, op.value);
+                    }
+                    
+                    SPDK_INFOLOG(kvlog, "replay_with_wal: recovered %zu entries, last_sequence=%lu\n",
+                                wal_loader->get_recovered_ops().size(),
+                                wal_loader->last_recovered_sequence());
+                    
+                    // 更新 WAL 序列号
+                    if (wal_loader->last_recovered_sequence() > 0) {
+                        wal.set_sequence(wal_loader->last_recovered_sequence());
+                    }
+                    
+                    delete wal_loader;
+                    cb_fn(arg, 0);
+                }, nullptr);
+          },
+          nullptr);
+      },
+      arg);
 }
 
 using make_kvs_complete = std::function<void (void *arg, struct kvstore* kvs, int kverrno)>;
