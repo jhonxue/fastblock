@@ -8,10 +8,11 @@ add_executable(fastblock-osd
   osd_stm.cc
   data_statistics.cc
   mon_client.cc
+  pg_split_handler.cc
 )
 
 # target_link_libraries(fastblock-osd ${numa_LIBRARIES})
-target_link_libraries(fastblock-osd 
+target_link_libraries(fastblock-osd
   PUBLIC
     get_core
     monclient
@@ -21,6 +22,7 @@ target_link_libraries(fastblock-osd
     raft
     msg
     localstore
+    fblock_client
 )
 
 install(TARGETS fastblock-osd DESTINATION bin PERMISSIONS OWNER_EXECUTE OWNER_WRITE OWNER_READ

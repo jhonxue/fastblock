@@ -15,8 +15,13 @@
 #include "raft/pg_group.h"
 
 #include <memory>
+#include <atomic>
+#include <mutex>
 
-struct shard_revision {
+// 前向声明
+namespace fastblock::osd {
+class pg_split_handler;
+}
     uint32_t _shard;
     int64_t _revision;
 };
@@ -146,8 +151,51 @@ public:
     bool is_terminated() {
         return _is_terminated;
     }
+
+    // ========== PG Split Handler Methods ==========
+    
+    /**
+     * @brief 初始化 PG 分裂处理器
+     */
+    void init_pg_split_handler();
+    
+    /**
+     * @brief 获取 PG 分裂处理器
+     * @return pg_split_handler 指针
+     */
+    fastblock::osd::pg_split_handler* get_pg_split_handler() {
+        return _split_handler.get();
+    }
+    
+    /**
+     * @brief 获取 Pool PG Num 信息
+     *
+     * @param pool_id 池 ID
+     * @return pair<old_pg_num, pg_num>
+     */
+    std::pair<unsigned, unsigned> get_pool_pg_nums(uint64_t pool_id) {
+        auto it = _pool_pg_nums.find(pool_id);
+        if (it != _pool_pg_nums.end()) {
+            return it->second;
+        }
+        return {0, 0};
+    }
+    
+    /**
+     * @brief 设置 Pool PG Num 信息
+     *
+     * @param pool_id 池 ID
+     * @param old_pg_num 旧的 pg_num（分裂前）
+     * @param pg_num 当前的 pg_num（分裂后）
+     */
+    void set_pool_pg_nums(uint64_t pool_id, unsigned old_pg_num, unsigned pg_num) {
+        _pool_pg_nums[pool_id] = {old_pg_num, pg_num};
+    }
 private:
     int osd_state_is_not_active();
+
+    // PG分裂处理器初始化标志（用于线程安全的单次初始化）
+    std::once_flag _split_handler_init_flag;
 
     pg_group_t _pgs;
     //记录pg到cpu核的对应关系
@@ -158,4 +206,11 @@ private:
     osd_state _state;
     std::shared_ptr<monitor_client> _mon_client;
     bool _is_terminated{false};
+    
+    // PG 分裂处理器
+    std::unique_ptr<fastblock::osd::pg_split_handler> _split_handler;
+    
+    // Pool PG Num 信息（用于支持 PG 分裂特性）
+    // key: pool_id, value: {old_pg_num, new_pg_num}
+    std::map<uint64_t, std::pair<unsigned, unsigned>> _pool_pg_nums;
 };

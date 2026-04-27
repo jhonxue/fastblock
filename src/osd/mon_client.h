@@ -11,6 +11,8 @@
 #pragma once
 
 #include "fastblock/monclient/client.h"
+#include <vector>
+#include <functional>
 
 class partition_manager;
 
@@ -24,7 +26,9 @@ public:
       const bool auto_reconnect,
       const std::chrono::system_clock::duration dur)
     : monitor::client(endpoints, std::nullopt, osd_id, max_fail, auto_reconnect, dur)
-    , _pm(pm) {}
+    , _pm(pm) {
+        _pm->init_pg_split_handler();
+    }
 
     void emplace_osd_boot_request(
       const int,
@@ -64,10 +68,61 @@ public:
                     monitor::client::pg_map::version_type,
                     monitor::client::pg_map::pg_id_type) override; 
 
-    void check_and_active_pg(monitor::client::pg_map::pool_id_type pool_id, monitor::client::pg_map::pg_id_type pg_id, 
+    void check_and_active_pg(monitor::client::pg_map::pool_id_type pool_id, monitor::client::pg_map::pg_id_type pg_id,
                               monitor::client::pg_map::version_type pool_version, const msg::PGInfo &info) override;
     
     bool in_monitor_list(const msg::PGInfo &info) override;
+    
+    // ========== PG Split Handler Methods ==========
+    
+    /**
+     * @brief 处理 PG 分裂映射消息
+     *
+     * 当 OSD 接收到 Monitor 发来的 PGSplitMapping 消息时调用此函数
+     *
+     * @param pool_id 池 ID
+     * @param parent_pg_id 父 PG ID
+     * @param child_pg_ids 子 PG ID 列表
+     * @param old_pg_num 分裂前的 pg_num
+     * @param new_pg_num 分裂后的 pg_num
+     */
+    void handle_pg_split_mapping(
+        uint64_t pool_id,
+        uint64_t parent_pg_id,
+        const std::vector<uint64_t>& child_pg_ids,
+        unsigned old_pg_num,
+        unsigned new_pg_num);
+    
+    /**
+     * @brief 获取活跃分裂任务数量
+     * @return 分裂任务数
+     */
+    size_t get_active_split_count() const {
+        auto handler = _pm->get_pg_split_handler();
+        if (handler) {
+            return handler->get_active_split_count();
+        }
+        return 0;
+    }
+    
+    /**
+     * @brief 通知 Monitor PG 分裂完成
+     *
+     * 当 PG 分裂操作完成（成功或失败）时，调用此方法通知 Monitor
+     *
+     * @param pool_id 池 ID
+     * @param parent_pg_id 父 PG ID
+     * @param child_pg_ids 子 PG ID 列表
+     * @param success 是否成功完成
+     * @param error_code 错误码（如果失败）
+     */
+    void notify_pg_split_complete(
+        uint64_t pool_id,
+        uint64_t parent_pg_id,
+        const std::vector<uint64_t>& child_pg_ids,
+        bool success,
+        int error_code);
+    
 private:
     std::shared_ptr<partition_manager> _pm;
 };

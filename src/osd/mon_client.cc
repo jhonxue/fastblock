@@ -362,3 +362,114 @@ bool monitor_client::in_monitor_list(const msg::PGInfo &info){
 
     return contain_in_monitor;
 }
+
+void monitor_client::handle_pg_split_mapping(
+    uint64_t pool_id,
+    uint64_t parent_pg_id,
+    const std::vector<uint64_t>& child_pg_ids,
+    unsigned old_pg_num,
+    unsigned new_pg_num) {
+    
+    SPDK_INFOLOG(osd, "handle_pg_split_mapping: pool=%lu, parent_pg=%lu, old_pg_num=%u, new_pg_num=%u, child_count=%zu\n",
+        pool_id, parent_pg_id, old_pg_num, new_pg_num, child_pg_ids.size());
+    
+    auto handler = _pm->get_pg_split_handler();
+    if (!handler) {
+        SPDK_ERRLOG("pg_split_handler not initialized\n");
+        return;
+    }
+    
+    // 更新 pool 的 pg_num 信息
+    _pm->set_pool_pg_nums(pool_id, old_pg_num, new_pg_num);
+    
+    // 捕获 monitor_client 的弱引用，避免生命周期问题
+    std::weak_ptr<partition_manager> weak_pm = _pm;
+    
+    // 调用 pg_split_handler 处理分裂
+    handler->handle_split_mapping(
+        pool_id,
+        parent_pg_id,
+        child_pg_ids,
+        old_pg_num,
+        new_pg_num,
+        [weak_pm, pool_id, parent_pg_id](
+            uint64_t p_id,
+            uint64_t pg_id,
+            const std::vector<uint64_t>& child_pgs,
+            bool success,
+            int error_code) {
+            
+            auto pm = weak_pm.lock();
+            if (!pm) {
+                SPDK_ERRLOG("monitor_client already destroyed, cannot notify PG split completion\n");
+                return;
+            }
+            
+            if (success) {
+                SPDK_INFOLOG(osd, "PG split completed successfully: pool=%lu, parent_pg=%lu -> %zu child_pgs\n",
+                    p_id, pg_id, child_pgs.size());
+            } else {
+                SPDK_ERRLOG("PG split failed: pool=%lu, parent_pg=%lu, error=%d\n",
+                    p_id, pg_id, error_code);
+            }
+            
+            // 通过 weak_ptr 安全获取 monitor_client
+            auto mon_cli = pm->get_mon_client();
+            if (mon_cli) {
+                mon_cli->notify_pg_split_complete(p_id, pg_id, child_pgs, success, error_code);
+            } else {
+                SPDK_ERRLOG("monitor_client not available, cannot notify PG split completion\n");
+            }
+        }
+    );
+}
+
+void monitor_client::notify_pg_split_complete(
+    uint64_t pool_id,
+    uint64_t parent_pg_id,
+    const std::vector<uint64_t>& child_pg_ids,
+    bool success,
+    int error_code) {
+    
+    SPDK_INFOLOG(osd, "notifying monitor of PG split completion: pool=%lu, parent_pg=%lu, success=%d, error=%d\n",
+        pool_id, parent_pg_id, success, error_code);
+    
+    // 创建 PG Split 完成请求
+    auto request = std::make_unique<msg::Request>();
+    auto* split_complete = new msg::PGSplitCompleteRequest();
+    
+    split_complete->set_pool_id(static_cast<int32_t>(pool_id));
+    split_complete->set_parent_pg_id(static_cast<int32_t>(parent_pg_id));
+    for (uint64_t child_pg_id : child_pg_ids) {
+        split_complete->add_child_pg_ids(static_cast<int32_t>(child_pg_id));
+    }
+    split_complete->set_success(success);
+    split_complete->set_error_code(error_code);
+    
+    request->set_allocated_pg_split_complete_request(split_complete);
+    
+    // 使用 lambda 回调处理响应
+    on_response_callback_type callback = [pool_id, parent_pg_id, success, error_code](
+        const response_status status, request_context* ctx) {
+        
+        if (status == ok || status == server_error) {
+            // 对于某些错误状态，我们仍然认为通知已发送
+            SPDK_INFOLOG(osd, "PG split completion notification sent: pool=%lu, parent_pg=%lu, status=%d\n",
+                pool_id, parent_pg_id, static_cast<int>(status));
+        } else {
+            SPDK_ERRLOG("PG split completion notification failed: pool=%lu, parent_pg=%lu, status=%d\n",
+                pool_id, parent_pg_id, static_cast<int>(status));
+            
+            // 即使失败也不影响分裂流程，只是记录错误
+            // Monitor 可能会通过其他机制检测到分裂失败（如超时）
+        }
+    };
+    
+    // 使用 enqueue_request 机制确保 context 生命周期安全
+    // 这样 context 会被正确地移动到 _requests 列表中，由 client 框架管理其生命周期
+    auto* context = new client::request_context{
+        this, std::move(request), std::monostate{}, std::move(callback)};
+    enqueue_request(context);
+    SPDK_DEBUGLOG(osd, "PG split notification sent for pool=%lu, parent_pg=%lu\n",
+        pool_id, parent_pg_id);
+}

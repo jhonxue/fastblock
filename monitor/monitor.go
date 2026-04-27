@@ -656,6 +656,158 @@ func handleRequest(request *msg.Request, ctx context.Context, conn net.Conn, cli
 			return err
 		}
 
+	case *msg.Request_AdjustPoolPgNumRequest:
+		log.Info(ctx, "Received AdjustPoolPGNumRequest")
+		poolId := int(payload.AdjustPoolPgNumRequest.GetPoolId())
+		newPgNum := int(payload.AdjustPoolPgNumRequest.GetNewPgNum())
+
+		splitInfos, err := osd.ProcessAdjustPoolPGNum(ctx, client, poolId, newPgNum)
+
+		var errCode msg.AdjustPGNumErrorCode = msg.AdjustPGNumErrorCode_adjustPGNumOk
+		var oldPgNum, splitBits, oldParentPgNum int32
+		var splitMappings []*msg.PGSplitMapping
+		if err != nil {
+			switch err {
+			case osd.EPoolNotExist:
+				errCode = msg.AdjustPGNumErrorCode_adjustPGNumPoolNotFound
+			case osd.EPgNumNotPowerOfTwo:
+				errCode = msg.AdjustPGNumErrorCode_adjustPGNumNotPowerOfTwo
+			case osd.EPgNumBelowMin:
+				errCode = msg.AdjustPGNumErrorCode_adjustPGNumBelowMin
+			case osd.EPgNumAboveMax:
+				errCode = msg.AdjustPGNumErrorCode_adjustPGNumAboveMax
+			case osd.EPgNumMustIncrease:
+				errCode = msg.AdjustPGNumErrorCode_adjustPGNumMustIncrease
+			default:
+				errCode = msg.AdjustPGNumErrorCode_adjustPGNumInternalError
+			}
+		} else if len(splitInfos) > 0 {
+			// Use the first splitInfo to get common split parameters (same for all parent PGs)
+			firstSplitInfo := splitInfos[0]
+			oldPgNum = int32(firstSplitInfo.OldPgNum)
+			splitBits = int32(firstSplitInfo.SplitBits)
+			oldParentPgNum = int32(firstSplitInfo.OldParentPgNum)
+
+			// Build all split mappings for all parent PGs
+			// This fixes the issue of overwriting splitInfo in the loop
+			splitMappings = make([]*msg.PGSplitMapping, 0, len(splitInfos))
+			for _, si := range splitInfos {
+				childPgIdList := make([]int32, len(si.ChildPGIDs))
+				for i, childId := range si.ChildPGIDs {
+					childPgIdList[i] = int32(childId)
+				}
+				splitMappings = append(splitMappings, &msg.PGSplitMapping{
+					ParentPgId:  int32(si.ParentPGID),
+					ChildPgIds:  childPgIdList,
+				})
+			}
+			log.Info(ctx, "Sending", len(splitMappings), "PG split mappings to OSD")
+		}
+
+		response := &msg.Response{
+			Union: &msg.Response_AdjustPoolPgNumResponse{
+				AdjustPoolPgNumResponse: &msg.AdjustPoolPGNumResponse{
+					ErrorCode:     errCode,
+					OldPgNum:      oldPgNum,
+					NewPgNum:      int32(newPgNum),
+					SplitBits:    splitBits,
+					OldParentPgNum: oldParentPgNum,
+					SplitMappings: splitMappings,
+				},
+			},
+		}
+
+		err = sendResponse(response, ctx, conn)
+		if err != nil {
+			return err
+		}
+
+	case *msg.Request_AdjustPoolPgpNumRequest:
+		log.Info(ctx, "Received AdjustPoolPGPNumRequest")
+		poolId := int(payload.AdjustPoolPgpNumRequest.GetPoolId())
+		newPgPNum := int(payload.AdjustPoolPgpNumRequest.GetNewPgpNum())
+
+		err := osd.ProcessAdjustPoolPGPNum(ctx, client, poolId, newPgPNum)
+
+		var errCode msg.AdjustPGNumErrorCode = msg.AdjustPGNumErrorCode_adjustPGNumOk
+		var pgNum int32
+		if err != nil {
+			switch err {
+			case osd.EPoolNotExist:
+				errCode = msg.AdjustPGNumErrorCode_adjustPGNumPoolNotFound
+			case osd.EPgPNumNotPowerOfTwo:
+				errCode = msg.AdjustPGNumErrorCode_adjustPGNumNotPowerOfTwo
+			case osd.EPgNumMustIncrease:
+				errCode = msg.AdjustPGNumErrorCode_adjustPGNumMustIncrease
+			case osd.EPgPNumMustBeNoGreater:
+				errCode = msg.AdjustPGNumErrorCode_adjustPGNumAboveMax
+			default:
+				errCode = msg.AdjustPGNumErrorCode_adjustPGNumInternalError
+			}
+		} else {
+			pgNum = int32(newPgPNum)
+		}
+
+		response := &msg.Response{
+			Union: &msg.Response_AdjustPoolPgpNumResponse{
+				AdjustPoolPgpNumResponse: &msg.AdjustPoolPGPNumResponse{
+					ErrorCode: errCode,
+					NewPgpNum: int32(newPgPNum),
+					PgNum:     pgNum,
+				},
+			},
+		}
+
+		err = sendResponse(response, ctx, conn)
+		if err != nil {
+			return err
+		}
+
+	case *msg.Request_GetPoolPgNumInfoRequest:
+		log.Info(ctx, "Received GetPoolPGNumInfoRequest")
+		poolId := int(payload.GetPoolPgNumInfoRequest.GetPoolId())
+
+		pgNum, pgpNum, parentPgNum, err := osd.GetPoolPgNumInfo(poolId)
+
+		response := &msg.Response{
+			Union: &msg.Response_GetPoolPgNumInfoResponse{
+				GetPoolPgNumInfoResponse: &msg.GetPoolPGNumInfoResponse{
+					PoolId:      int32(poolId),
+					PgNum:       int32(pgNum),
+					PgpNum:      int32(pgpNum),
+					ParentPgNum: int32(parentPgNum),
+				},
+			},
+		}
+
+		err = sendResponse(response, ctx, conn)
+		if err != nil {
+			return err
+		}
+
+	case *msg.Request_PgSplitCompleteRequest:
+		log.Info(ctx, "Received PGSplitCompleteRequest")
+		poolId := int(payload.PgSplitCompleteRequest.GetPoolId())
+		parentPgId := int(payload.PgSplitCompleteRequest.GetParentPgId())
+		childPgIds := payload.PgSplitCompleteRequest.GetChildPgIds()
+		success := payload.PgSplitCompleteRequest.GetSuccess()
+		errorCode := payload.PgSplitCompleteRequest.GetErrorCode()
+
+		err := osd.ProcessPGSplitComplete(ctx, client, poolId, parentPgId, childPgIds, success, errorCode)
+
+		response := &msg.Response{
+			Union: &msg.Response_PgSplitCompleteResponse{
+				PgSplitCompleteResponse: &msg.PGSplitCompleteResponse{
+					Ok: err == nil,
+				},
+			},
+		}
+
+		err = sendResponse(response, ctx, conn)
+		if err != nil {
+			return err
+		}
+
 	default:
 		log.Info(ctx, "Unknown payload type")
 		return fmt.Errorf("Unknown payload type")

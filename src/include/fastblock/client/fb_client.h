@@ -20,6 +20,9 @@
 
 #include "fastblock/rpc/osd_msg.pb.h"
 
+#include "client/crush.h"
+#include "client/pgsplit.h"
+
 #include <google/protobuf/stubs/callback.h>
 
 #include <variant>
@@ -774,6 +777,104 @@ private:
     unsigned calc_target(const std::string &sstr, int32_t target_pool_id);
     // 计算pg的掩码
     void calc_pg_masks(int32_t target_pool_id);
+    
+    // ==================== PG 稳定映射 (Ceph 兼容) ====================
+    
+    /**
+     * @brief 计算稳定的 PG 映射 (Ceph 兼容算法)
+     *
+     * 使用 ceph_stable_mod 算法，使用 min(pg_num, pgp_num) 进行映射。
+     * 确保在 PG 变化过程中数据访问的稳定性。
+     *
+     * @param object_name 对象名称
+     * @param target_pool_id 目标池 ID
+     * @return 稳定的 PG ID
+     * @note 性能: O(1) 无内存分配
+     */
+    unsigned calc_target_stable(const std::string &object_name, int32_t target_pool_id);
+    
+    /**
+     * @brief 使用 split_bits 计算分裂后的 PG
+     *
+     * 当 pg_num 翻倍时，根据 split_bits 计算对象应该映射到哪个新 PG
+     *
+     * @param hash 对象的哈希值
+     * @param old_pg_num 分裂前的 pg_num
+     * @param split_bits 分裂位数
+     * @return 分裂后的 PG ID
+     */
+    unsigned calc_split_pg(uint64_t hash, unsigned old_pg_num, unsigned split_bits);
+    
+    /**
+     * @brief 分裂后重新计算 PG 映射
+     *
+     * 在 PG 分裂过程中，用于确定对象在分裂后属于哪个 PG
+     * 支持逐步分裂（每次翻倍）
+     *
+     * @param object_name 对象名称
+     * @param target_pool_id 目标池 ID
+     * @param old_pg_num 上一次的 pg_num
+     * @return 分裂后的 PG ID
+     */
+    unsigned recalc_after_split(const std::string &object_name, int32_t target_pool_id, unsigned old_pg_num);
+    
+    // ==================== CRUSH相关 ====================
+    
+    /**
+     * @brief 使用CRUSH算法计算目标OSD列表
+     *
+     * 根据object name和pool信息，使用CRUSH算法直接计算目标OSD列表，
+     * 无需查询Monitor即可确定数据分布位置。
+     *
+     * @param sstr 对象的唯一标识字符串
+     * @param target_pool_id 目标池ID
+     * @return OSD ID列表，包含replica_count个OSD
+     */
+    std::vector<int> calc_target_with_osds(const std::string &sstr, int32_t target_pool_id);
+    
+    /**
+     * @brief 根据PG ID计算目标OSD列表
+     *
+     * @param pg_id PG ID
+     * @param avoid 要避免的OSD集合（可选）
+     * @return OSD ID列表
+     */
+    std::vector<int> calc_osds_for_pg(unsigned pg_id,
+                                      const std::unordered_set<int>* avoid = nullptr);
+    
+    /**
+     * @brief 初始化CRUSH算法实例
+     *
+     * 从Monitor获取拓扑信息并初始化CRUSH映射
+     */
+    void init_crush();
+    
+    /**
+     * @brief 设置CRUSH映射
+     *
+     * @param crush_map CRUSH映射
+     */
+    void set_crush_map(std::shared_ptr<crush::CrushMap> crush_map);
+    
+    /**
+     * @brief 添加故障域排除的OSD
+     *
+     * @param osd_id OSD ID
+     */
+    void add_excluded_osd(int osd_id);
+    
+    /**
+     * @brief 清除故障域排除的OSD
+     */
+    void clear_excluded_osds();
+
+private:
+    // ==================== CRUSH相关成员 ====================
+    std::shared_ptr<crush::Crush> _crush{nullptr};              // CRUSH算法实例
+    std::shared_ptr<crush::CrushMap> _crush_map{nullptr};       // CRUSH映射
+    std::shared_ptr<crush::CrushRule> _crush_rule{nullptr};    // CRUSH规则
+    std::unordered_set<int> _excluded_osds{};                   // 故障域排除的OSD集合
+    int _crush_replica_count{3};                               // 副本数
 
 private:
     std::shared_ptr<msg::rdma::client> _rpc_client{nullptr};

@@ -88,6 +88,19 @@ const (
 	OutToIn
 )
 
+// PG split and remap state transitions
+const (
+	SplitPrepare STATESWITCH = iota + 100
+	SplitPrepared
+	SplitComplete
+	PGRemapStart
+	PGRemapPrepare
+	PGRemapComplete
+)
+
+// PG_REMAP_START alias for backwards compatibility
+const PG_REMAP_START = PGRemapStart
+
 type ClusterState struct {
 	NoReblance bool `json:"noReblance"`
 	//是否允许down掉的osd经过一段时间自动out

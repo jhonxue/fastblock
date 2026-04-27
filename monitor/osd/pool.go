@@ -13,6 +13,7 @@ package osd
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strconv"
 	"strings"
@@ -31,7 +32,63 @@ const (
 	MinPoolNum = 1
 	// MinPGID defines min PG ID, 0 or 1.
 	MinPGID = uint64(0)
+	// MinPGNum defines min pg_num/pgp_num, must be power of 2
+	MinPGNum = 32
+	// MaxPGNum defines max pg_num/pgp_num
+	MaxPGNum = 65536
 )
+
+// Custom errors for PG num adjustment
+var (
+	EPgNumNotPowerOfTwo     = errors.New("pg_num must be power of 2")
+	EPgPNumNotPowerOfTwo    = errors.New("pgp_num must be power of 2")
+	EPgNumBelowMin          = errors.New("pg_num below minimum")
+	EPgNumAboveMax          = errors.New("pg_num above maximum")
+	EPgNumMustIncrease      = errors.New("pg_num can only increase")
+	EPgPNumMustBeNoGreater  = errors.New("pgp_num cannot be greater than pg_num")
+	EPgSplitInProgress      = errors.New("PG split already in progress")
+)
+
+// isPowerOfTwo returns true if n is a power of 2 (2^n)
+// Uses bit magic: n & (n-1) == 0 means n is power of 2
+func isPowerOfTwo(n int) bool {
+	return n > 0 && (n & (n - 1)) == 0
+}
+
+// isValidPGNum validates pg_num value (must be power of 2 and within range)
+func isValidPGNum(pgNum int) bool {
+	return isPowerOfTwo(pgNum) && pgNum >= MinPGNum && pgNum <= MaxPGNum
+}
+
+// calcSplitBits calculates the split bits for pg_num increase
+// split_bits = log2(new_pg_num / old_pg_num)
+func calcSplitBits(oldPgNum, newPgNum int) int {
+	if newPgNum <= oldPgNum || oldPgNum == 0 {
+		return 0
+	}
+	ratio := newPgNum / oldPgNum
+	if !isPowerOfTwo(ratio) {
+		return 0
+	}
+	bits := 0
+	for ratio > 1 {
+		ratio >>= 1
+		bits++
+	}
+	return bits
+}
+
+// getParentPG calculates parent PG ID for a given PG after split
+// parent_pg_id = pg_id % old_pg_num
+func getParentPG(pgId, oldPgNum int) int {
+	return pgId % oldPgNum
+}
+
+// calcChildPGId calculates child PG ID
+// child_pg_id = parent_pg_id + child_index * old_pg_num
+func calcChildPGId(parentPgId, childIndex, oldPgNum int) int {
+	return parentPgId + childIndex*oldPgNum
+}
 
 // PGID is the PG ID in each pool. Excluding pool number.
 // TODO: now use string in etcd.
@@ -84,6 +141,7 @@ func (domain FailureDomain) IsValid() bool {
 
 // PoolConfig for each pool in /config/pools.
 // use string for id too
+// pg_num, pgp_num must be power of 2 (2^n)
 type PoolConfig struct {
 	RwMutex       sync.RWMutex
 	Poolid        int           `json:"poolid,omitempty"`
@@ -93,6 +151,9 @@ type PoolConfig struct {
 	FailureDomain string        `json:"failure_domain,omitempty"`
 	Root          string        `json:"root,omitempty"`
 	PoolPgMap     PoolPGsConfig `json:"poolpgmap,omitempty"`
+	PgNum         int           `json:"pg_num,omitempty"`          // PG number for placement (must be 2^n)
+	PgPNum        int           `json:"pgp_num,omitempty"`          // PG number for placement groups (must be 2^n)
+	ParentPgNum   int           `json:"parent_pg_num,omitempty"`    // Parent PG num for split tracking (for is_split algorithm)
 }
 
 type PoolsInfo struct {
@@ -375,16 +436,33 @@ func ProcessCreatePoolMessage(ctx context.Context, client *etcdapi.EtcdClient, n
 
 	pid := findUsablePoolId()
 
+	// Ensure pg_count is a power of 2, initialize pg_num and pgp_num
+	// If pg_count is not power of 2, round up to the nearest power of 2
+	pgNum := pc
+	if !isPowerOfTwo(pgNum) {
+		// Find next power of 2
+		for pgNum&(pgNum-1) != 0 {
+			pgNum++
+		}
+	}
+	// Ensure minimum pg_num
+	if pgNum < MinPGNum {
+		pgNum = MinPGNum
+	}
+
 	//pgs of the pool is created by RecheckPgs
 	ppgc := PoolPGsConfig{Version: 1, PgMap: make(map[string]PGConfig)}
 	poolConf := &PoolConfig{
 		Poolid:        int(pid),
 		Name:          name,
 		PGSize:        size,
-		PGCount:       pc,
+		PGCount:       pgNum, // Use adjusted power of 2 value
 		FailureDomain: fd,
 		Root:          root,
 		PoolPgMap:     ppgc,
+		PgNum:         pgNum,
+		PgPNum:        pgNum,
+		ParentPgNum:   0, // Initial value, no parent for initial creation
 	}
 
 	AllPools.pools[PoolID(pid)] = poolConf
@@ -881,6 +959,282 @@ func generatePgOsdInfoRsp(ppc *PoolConfig, gpo *msg.GetPgOsdInfoResponse) {
 	gpo.Pools[int32(ppc.Poolid)] = pgOsdInfos
 }
 
+// SplitInfo contains information about a PG split operation
+type SplitInfo struct {
+	ParentPGID    int   `json:"parent_pg_id"`
+	ChildPGIDs    []int `json:"child_pg_ids"`
+	OldPgNum      int   `json:"old_pg_num"`
+	NewPgNum      int   `json:"new_pg_num"`
+	SplitBits     int   `json:"split_bits"`
+	OldParentPgNum int  `json:"old_parent_pg_num"` // Used for is_split algorithm
+}
+
+// ProcessAdjustPoolPGNum adjusts the pg_num of a pool (increases only, triggers in-place split)
+// new_pg_num must be: power of 2, greater than current pg_num, and (new_pg_num / old_pg_num) must be power of 2
+// Returns all split info for each parent PG that was split, fixing the issue of overwriting splitInfo in the loop
+func ProcessAdjustPoolPGNum(ctx context.Context, client *etcdapi.EtcdClient, poolId int, newPgNum int) ([]*SplitInfo, error) {
+	// Validate new_pg_num is power of 2
+	if !isPowerOfTwo(newPgNum) {
+		log.Error(ctx, "new_pg_num must be power of 2, got:", newPgNum)
+		return nil, EPgNumNotPowerOfTwo
+	}
+
+	// Validate range
+	if newPgNum < MinPGNum {
+		log.Error(ctx, "new_pg_num below minimum:", newPgNum, "min:", MinPGNum)
+		return nil, EPgNumBelowMin
+	}
+	if newPgNum > MaxPGNum {
+		log.Error(ctx, "new_pg_num above maximum:", newPgNum, "max:", MaxPGNum)
+		return nil, EPgNumAboveMax
+	}
+
+	AllPools.RwMutex.Lock()
+	poolConf, ok := AllPools.pools[PoolID(poolId)]
+	if !ok {
+		AllPools.RwMutex.Unlock()
+		log.Error(ctx, "pool not found:", poolId)
+		return nil, EPoolNotExist
+	}
+
+	poolConf.RwMutex.Lock()
+	defer poolConf.RwMutex.Unlock()
+
+	oldPgNum := poolConf.PgNum
+
+	// pg_num can only increase
+	if newPgNum <= oldPgNum {
+		log.Error(ctx, "new_pg_num must be greater than current pg_num:", newPgNum, "<=", oldPgNum)
+		return nil, EPgNumMustIncrease
+	}
+
+	// Calculate split ratio must be power of 2
+	ratio := newPgNum / oldPgNum
+	if !isPowerOfTwo(ratio) {
+		log.Error(ctx, "split ratio (new/old) must be power of 2:", newPgNum, "/", oldPgNum, "=", ratio)
+		return nil, EPgNumNotPowerOfTwo
+	}
+
+	splitBits := calcSplitBits(oldPgNum, newPgNum)
+	log.Info(ctx, "AdjustPoolPGNum: pool", poolId, "from", oldPgNum, "to", newPgNum, "splitBits:", splitBits)
+
+	// Store old parent_pg_num for split tracking
+	oldParentPgNum := poolConf.ParentPgNum
+	if oldParentPgNum == 0 {
+		oldParentPgNum = oldPgNum
+	}
+
+	// Update pool config
+	poolConf.ParentPgNum = oldPgNum // Track old pg_num before split
+	poolConf.PgNum = newPgNum
+	poolConf.PgPNum = newPgNum     // Also update pgp_num to match pg_num
+	poolConf.PoolPgMap.Version++
+
+	// Collect all split info for each parent PG
+	var splitInfos []*SplitInfo
+
+	// For each existing PG (parent PGs), create child PGs with the same OSD mapping
+	for pgIdStr, pgConfig := range poolConf.PoolPgMap.PgMap {
+		pgId, _ := strconv.Atoi(pgIdStr)
+
+		// Only process parent PGs (pg_id < old_pg_num)
+		if pgId >= oldPgNum {
+			continue
+		}
+
+		// Generate child PG IDs for this parent
+		childPGs := make([]int, 0, 1<<splitBits)
+		for i := 0; i < (1 << splitBits); i++ {
+			childPgId := calcChildPGId(pgId, i, oldPgNum)
+			childPGs = append(childPGs, childPgId)
+
+			// Create new child PG entry with same OSD mapping as parent
+			childPgIdStr := strconv.Itoa(childPgId)
+			newPgConfig := PGConfig{
+				Version:       pgConfig.Version,
+				PgState:      utils.PgCreating,
+				CoreIndex:    pgConfig.CoreIndex,
+				OsdList:      pgConfig.OsdList,
+				NewCoreIndex: pgConfig.NewCoreIndex,
+				NewOsdList:   pgConfig.NewOsdList,
+			}
+			poolConf.PoolPgMap.PgMap[childPgIdStr] = newPgConfig
+
+			// Create pg task queue for new child PG
+			pgsTaskQueue[childPgIdStr] = NewQueue()
+		}
+
+		// Create a new SplitInfo for this parent PG (instead of overwriting a single variable)
+		splitInfo := &SplitInfo{
+			ParentPGID:     pgId,
+			ChildPGIDs:     childPGs,
+			OldPgNum:       oldPgNum,
+			NewPgNum:       newPgNum,
+			SplitBits:      splitBits,
+			OldParentPgNum: oldParentPgNum,
+		}
+		splitInfos = append(splitInfos, splitInfo)
+
+		// Notify parent PG's OSDs about the split
+		for _, osdId := range pgConfig.OsdList {
+			PushPgTask(pgIdStr, osdId, SplitPrepare)
+		}
+
+		log.Info(ctx, "Split", pgIdStr, "->", childPGs, "on OSDs:", pgConfig.OsdList)
+	}
+
+	// Update pool in AllPools
+	AllPools.pools[PoolID(poolId)] = poolConf
+	AllPools.RwMutex.Unlock()
+
+	// Persist to etcd
+	pcBuf, err := json.Marshal(poolConf)
+	if err != nil {
+		log.Error(ctx, "failed to marshal pool config:", err)
+		return nil, err
+	}
+
+	key := fmt.Sprintf("%s%d", config.ConfigPoolsKeyPrefix, poolId)
+	err = client.Put(ctx, key, string(pcBuf))
+	if err != nil {
+		log.Error(ctx, "failed to put pool config to etcd:", err)
+		return nil, err
+	}
+
+	log.Info(ctx, "AdjustPoolPGNum succeeded for pool", poolId, ":", oldPgNum, "->", newPgNum, "oldParent:", oldParentPgNum, "splitCount:", len(splitInfos))
+	return splitInfos, nil
+}
+
+// ProcessAdjustPoolPGPNum adjusts the pgp_num of a pool (increases only, triggers remap)
+// new_pgp_num must be: power of 2, >= current pg_num, <= pg_num, and (new_pgp_num / old_pgp_num) must be power of 2
+func ProcessAdjustPoolPGPNum(ctx context.Context, client *etcdapi.EtcdClient, poolId int, newPgPNum int) error {
+	// Validate new_pgp_num is power of 2
+	if !isPowerOfTwo(newPgPNum) {
+		log.Error(ctx, "new_pgp_num must be power of 2, got:", newPgPNum)
+		return EPgPNumNotPowerOfTwo
+	}
+
+	AllPools.RwMutex.Lock()
+	poolConf, ok := AllPools.pools[PoolID(poolId)]
+	if !ok {
+		AllPools.RwMutex.Unlock()
+		log.Error(ctx, "pool not found:", poolId)
+		return EPoolNotExist
+	}
+
+	poolConf.RwMutex.Lock()
+	defer poolConf.RwMutex.Unlock()
+
+	oldPgPNum := poolConf.PgPNum
+	pgNum := poolConf.PgNum
+
+	// pgp_num can only increase
+	if newPgPNum <= oldPgPNum {
+		log.Error(ctx, "new_pgp_num must be greater than current pgp_num:", newPgPNum, "<=", oldPgPNum)
+		return EPgNumMustIncrease
+	}
+
+	// pgp_num cannot be greater than pg_num
+	if newPgPNum > pgNum {
+		log.Error(ctx, "new_pgp_num cannot be greater than pg_num:", newPgPNum, ">", pgNum)
+		return EPgPNumMustBeNoGreater
+	}
+
+	// Calculate ratio must be power of 2
+	ratio := newPgPNum / oldPgPNum
+	if !isPowerOfTwo(ratio) {
+		log.Error(ctx, "pgp_num ratio must be power of 2:", newPgPNum, "/", oldPgPNum, "=", ratio)
+		return EPgPNumNotPowerOfTwo
+	}
+
+	log.Info(ctx, "AdjustPoolPGPNum: pool", poolId, "from", oldPgPNum, "to", newPgPNum)
+
+	// Update pool config
+	poolConf.PgPNum = newPgPNum
+	poolConf.PoolPgMap.Version++
+
+	// For PG remapping: PGs with index >= old_pg_pnum are in the new "remap" range
+	// These PGs need to be remapped to new OSD sets
+	for pgIdStr, pgConfig := range poolConf.PoolPgMap.PgMap {
+		pgId, _ := strconv.Atoi(pgIdStr)
+
+		// Only process PGs in the remap range [oldPgPNum, newPgPNum)
+		if pgId < oldPgPNum || pgId >= newPgPNum {
+			continue
+		}
+
+		// Set PgRemapped state
+		pgConfig.SetPgState(utils.PgRemapped)
+		poolConf.PoolPgMap.PgMap[pgIdStr] = pgConfig
+
+		// Notify OSDs about remap
+		for _, osdId := range pgConfig.OsdList {
+			PushPgTask(pgIdStr, osdId, PG_REMAP_START)
+		}
+
+		log.Info(ctx, "PG Remap:", pgIdStr, "state set to PgRemapped on OSDs:", pgConfig.OsdList)
+	}
+
+	// Update pool in AllPools
+	AllPools.pools[PoolID(poolId)] = poolConf
+	AllPools.RwMutex.Unlock()
+
+	// Persist to etcd
+	pcBuf, err := json.Marshal(poolConf)
+	if err != nil {
+		log.Error(ctx, "failed to marshal pool config:", err)
+		return err
+	}
+
+	key := fmt.Sprintf("%s%d", config.ConfigPoolsKeyPrefix, poolId)
+	err = client.Put(ctx, key, string(pcBuf))
+	if err != nil {
+		log.Error(ctx, "failed to put pool config to etcd:", err)
+		return err
+	}
+
+	log.Info(ctx, "AdjustPoolPGPNum succeeded for pool", poolId, ":", oldPgPNum, "->", newPgPNum)
+	return nil
+}
+
+// IsSplitChild determines if a PG was created by a split operation
+// Uses the is_split algorithm: child_pg = parent_pg + child_index * old_pg_num
+func IsSplitChild(pgId, parentPgNum int) bool {
+	if parentPgNum == 0 {
+		return false
+	}
+	// If pg_id >= parent_pg_num, it was created after a split
+	return pgId >= parentPgNum
+}
+
+// GetParentPGForSplit returns the parent PG ID for a given PG after a split
+// Follows is_split algorithm: parent_pg = pg_id % parent_pg_num
+func GetParentPGForSplit(pgId, parentPgNum int) int {
+	if parentPgNum == 0 {
+		return -1
+	}
+	return pgId % parentPgNum
+}
+
+// GetPoolPgNumInfo returns current pg_num and pgp_num for a pool
+func GetPoolPgNumInfo(poolId int) (pgNum, pgpNum, parentPgNum int, err error) {
+	AllPools.RwMutex.RLock()
+	poolConf, ok := AllPools.pools[PoolID(poolId)]
+	AllPools.RwMutex.RUnlock()
+
+	if !ok {
+		return 0, 0, 0, EPoolNotExist
+	}
+
+	poolConf.RwMutex.RLock()
+	pgNum = poolConf.PgNum
+	pgpNum = poolConf.PgPNum
+	parentPgNum = poolConf.ParentPgNum
+	poolConf.RwMutex.RUnlock()
+
+	return pgNum, pgpNum, parentPgNum, nil
+}
+
 func ProcessGetPgOsdInfoMessage(ctx context.Context, poolIds []int32) (*msg.GetPgOsdInfoResponse, error) {
 	var pool_array []PoolID
 	AllPools.RwMutex.RLock()
@@ -928,4 +1282,88 @@ func ProcessGetPgOsdInfoMessage(ctx context.Context, poolIds []int32) (*msg.GetP
 	}
 	log.Info(ctx, "ProcessGetPgOsdInfoMessage done")
 	return gpo, nil
+}
+
+// ProcessPGSplitComplete processes the PG split completion notification from OSD
+// Updates the parent PG and child PGs state based on the split result
+func ProcessPGSplitComplete(ctx context.Context, client *etcdapi.EtcdClient, poolId int, parentPgId int, childPgIds []int32, success bool, errorCode int32) error {
+	AllPools.RwMutex.RLock()
+	pool, ok := AllPools.pools[PoolID(poolId)]
+	AllPools.RwMutex.RUnlock()
+
+	if !ok {
+		log.Error(ctx, "ProcessPGSplitComplete: pool", poolId, "not found")
+		return EPoolNotExist
+	}
+
+	pool.RwMutex.Lock()
+	defer pool.RwMutex.Unlock()
+
+	pgIdStr := fmt.Sprintf("%d_%d", poolId, parentPgId)
+	pgConfig, exists := pool.PoolPgMap.PgMap[pgIdStr]
+	if !exists {
+		log.Error(ctx, "ProcessPGSplitComplete: parent PG", pgIdStr, "not found")
+		return fmt.Errorf("parent PG %s not found", pgIdStr)
+	}
+
+	if success {
+		log.Info(ctx, "PG split complete successfully: parent PG", pgIdStr, "split to child PGs:", childPgIds)
+
+		// Mark the split as complete for this parent PG
+		PushPgTask(fmt.Sprintf("%d", parentPgId), -1, SplitComplete)
+
+		// Update parent PG state to Active (remove Creating state)
+		pgConfig.UnsetPgState(utils.PgCreating)
+		pgConfig.SetPgState(utils.PgActive)
+		pgConfig.Version++
+		pool.PoolPgMap.PgMap[pgIdStr] = pgConfig
+
+		// Create or update child PGs in the pool
+		for _, childPgId := range childPgIds {
+			childPgIdStr := fmt.Sprintf("%d_%d", poolId, childPgId)
+			childPg := &PGConfig{
+				Version:   1,
+				PgState:   utils.PgActive,
+				CoreIndex: pgConfig.CoreIndex,
+			}
+			childPg.OsdList = make([]int, len(pgConfig.OsdList))
+			copy(childPg.OsdList, pgConfig.OsdList)
+			pool.PoolPgMap.PgMap[childPgIdStr] = *childPg
+			log.Info(ctx, "Created child PG", childPgIdStr, "with OSDs:", childPg.OsdList)
+		}
+
+		log.Info(ctx, "PG split completed: parent PG", pgIdStr, "->", len(childPgIds), "child PGs")
+	} else {
+		log.Error(ctx, "PG split failed: parent PG", pgIdStr, "error code:", errorCode)
+
+		// Mark parent PG as down or undersize on failure
+		pgConfig.UnsetPgState(utils.PgCreating)
+		// Check if the PG should be marked as down or undersize based on OSD count
+		if len(pgConfig.OsdList) < pool.PGSize {
+			pgConfig.SetPgState(utils.PgUndersize)
+		} else {
+			pgConfig.SetPgState(utils.PgDown)
+		}
+		pgConfig.Version++
+		pool.PoolPgMap.PgMap[pgIdStr] = pgConfig
+	}
+
+	// Update pool version
+	pool.PoolPgMap.Version++
+
+	// Persist to etcd
+	pc_buf, err := json.Marshal(pool)
+	if err != nil {
+		log.Error(ctx, "ProcessPGSplitComplete: failed to marshal pool config:", err)
+		return err
+	}
+
+	key := fmt.Sprintf("%s%d", config.ConfigPoolsKeyPrefix, poolId)
+	err = client.Put(ctx, key, string(pc_buf))
+	if err != nil {
+		log.Error(ctx, "ProcessPGSplitComplete: failed to persist pool config:", err)
+		return err
+	}
+
+	return nil
 }

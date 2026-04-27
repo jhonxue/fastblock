@@ -398,7 +398,80 @@ message PgOsdInfos {
 }
 
 message GetPgOsdInfoResponse {
-    map<int32, PgOsdInfos> pools = 1; 
+    map<int32, PgOsdInfos> pools = 1;
+}
+
+// ========== PG Num Adjustment Messages ==========
+
+enum AdjustPGNumErrorCode {
+    adjustPGNumOk = 0;
+    adjustPGNumPoolNotFound = 1;
+    adjustPGNumNotPowerOfTwo = 2;
+    adjustPGNumBelowMin = 3;
+    adjustPGNumAboveMax = 4;
+    adjustPGNumMustIncrease = 5;
+    adjustPGNumRatioNotPowerOfTwo = 6;
+    adjustPGNumInternalError = 7;
+}
+
+message AdjustPoolPGNumRequest {
+    int32 pool_id = 1;
+    int32 new_pg_num = 2;
+}
+
+message AdjustPoolPGNumResponse {
+    AdjustPGNumErrorCode error_code = 1;
+    int32 old_pg_num = 2;
+    int32 new_pg_num = 3;
+    int32 split_bits = 4;
+    int32 old_parent_pg_num = 5;
+    // Repeated split mappings for all parent PGs that were split
+    // This fixes the issue of overwriting splitInfo in the loop, ensuring all parent PG
+    // split information is sent to OSDs
+    repeated PGSplitMapping split_mappings = 6;
+}
+
+// Parent to child PG mapping for split notification
+message PGSplitMapping {
+    int32 parent_pg_id = 1;
+    repeated int32 child_pg_ids = 2;
+}
+
+message AdjustPoolPGPNumRequest {
+    int32 pool_id = 1;
+    int32 new_pgp_num = 2;
+}
+
+message AdjustPoolPGPNumResponse {
+    AdjustPGNumErrorCode error_code = 1;
+    int32 old_pgp_num = 2;
+    int32 new_pgp_num = 3;
+    int32 pg_num = 4;
+}
+
+// Get pool pg_num info request
+message GetPoolPGNumInfoRequest {
+    int32 pool_id = 1;
+}
+
+message GetPoolPGNumInfoResponse {
+    int32 pool_id = 1;
+    int32 pg_num = 2;
+    int32 pgp_num = 3;
+    int32 parent_pg_num = 4;
+}
+
+// PG Split completion notification from OSD to Monitor
+message PGSplitCompleteRequest {
+    int32 pool_id = 1;
+    int32 parent_pg_id = 2;
+    repeated int32 child_pg_ids = 3;
+    bool success = 4;
+    int32 error_code = 5;
+}
+
+message PGSplitCompleteResponse {
+    bool ok = 1;
 }
 
 message Request {
@@ -427,6 +500,12 @@ message Request {
         DataStatisticsRequest   data_statistics_request=22;
         OsdConfigRequest osd_config_request=23;
         GetPgOsdInfoRequest  pg_osd_info_request=24;
+        // PG Num Adjustment RPC
+        AdjustPoolPGNumRequest adjust_pool_pg_num_request = 25;
+        AdjustPoolPGPNumRequest adjust_pool_pgp_num_request = 26;
+        GetPoolPGNumInfoRequest get_pool_pg_num_info_request = 27;
+        // PG Split Completion RPC
+        PGSplitCompleteRequest pg_split_complete_request = 28;
     }
 }
 
@@ -456,5 +535,11 @@ message Response {
         DataStatisticsResponse    data_statistics_response=22;
         OsdConfigResponse osd_config_response=23;
         GetPgOsdInfoResponse  pg_osd_info_response=24;
+        // PG Num Adjustment RPC
+        AdjustPoolPGNumResponse adjust_pool_pg_num_response = 25;
+        AdjustPoolPGPNumResponse adjust_pool_pgp_num_response = 26;
+        GetPoolPGNumInfoResponse get_pool_pg_num_info_response = 27;
+        // PG Split Completion RPC
+        PGSplitCompleteResponse pg_split_complete_response = 28;
     }
 }

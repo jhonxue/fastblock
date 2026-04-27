@@ -416,5 +416,12 @@ int partition_manager::change_pg_membership(uint64_t pool_id, uint64_t pg_id, st
         }
         get_pg_group().change_pg_membership(shard_id, pool_id, pg_id, std::move(osd_infos), complete);
       });
+  
+}
 
+void partition_manager::init_pg_split_handler() {
+    std::call_once(_split_handler_init_flag, [this]() {
+        _split_handler = std::make_unique<fastblock::osd::pg_split_handler>(*this);
+        SPDK_INFOLOG(osd, "pg_split_handler initialized\n");
+    });
 }

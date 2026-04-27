@@ -3,6 +3,8 @@ compile_library(
   SRCS
     libfblock.cc
     fb_client.cc
+    crush.cc
+    pgsplit.cc
 
   DEPS
     spdk::spdk
